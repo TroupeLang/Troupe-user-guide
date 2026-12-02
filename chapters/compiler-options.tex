@@ -1,0 +1,313 @@
+\section{Compiler options}
+\label{sec:compiler-options}
+A Troupe program is compiled to JavaScript before it is executed. The
+compiler, \literalcode{bin/troupec}, reads the source file and writes the
+compiled program. Its options determine where that output is written,
+whether a program or library is being compiled, and which diagnostic
+information is produced.
+
+The commands below are run from the Troupe installation directory.
+They invoke the compiler directly. Runtime options and application
+arguments are supplied later, when the compiled program is executed.
+
+\subsection{Source compilation}
+\begin{verbatim}
+bin/troupec path/to/program.trp -o path/to/program.js
+bin/troupec -m path/to/program.trp -o path/to/program.js
+bin/troupec --help
+\end{verbatim}
+The first command compiles the given source file and writes JavaScript
+to the path following \literalcode{-o}. The second additionally includes
+source maps, which let runtime errors refer to positions in the Troupe
+source. The third prints the compiler's usage information.
+
+A normal compilation accepts exactly one source file. Options may come
+before or after its name. The compiler does not provide an interactive
+source-language prompt or read Troupe source from standard input. Without
+\literalcode{-o}, it writes \literalcode{out/out.stack.js} under the current
+working directory, regardless of the source file's name.
+
+By default, the compiler applies its optimization passes and generates a
+main program. In particular, optimization of the Raw intermediate
+representation is enabled. Verbose dumps, generated debug calls, and
+source maps are disabled unless requested.
+
+Use \literalcode{-o FILE}, \literalcode{--output FILE}, or \literalcode{--output=FILE} to select
+an output path. A repeated output option uses the first occurrence. The
+spelling \literalcode{-o -} selects a file called \literalcode{-}, rather than
+standard output. In ordinary JavaScript emission the compiler creates
+the destination directory if needed, but does not create an arbitrary chain
+of missing parent directories.
+
+\subsection{Command-line options}
+\begin{longtable}{P{.35\linewidth}P{.59\linewidth}}
+\toprule Option & Meaning and default \\\midrule\endhead
+\literalcode{-h}, \literalcode{--help} & Print usage and exit when used alone, with no input file. \\
+\literalcode{-o FILE}, \literalcode{--output FILE} & Select the output file. Normal program default: \literalcode{out/out.stack.js}. Library and IR modes have the differences described below. \\
+\literalcode{-l}, \literalcode{--lib} & Compile a Troupe library instead of a main program; disabled by default. Emit its JavaScript and export interface. \\
+\literalcode{--no-rawopt} & Skip Raw optimization; optimization is enabled by default. This does not disable frontend, CPS, or IR optimization. \\
+\literalcode{-v}, \literalcode{--verbose} & Print stage headings and the parsed syntax, and write intermediate dumps; disabled by default. \\
+\literalcode{-d}, \literalcode{--debug} & Insert generated-function debug calls into JavaScript; disabled by default. This does not enable verbose compilation or source maps. \\
+\literalcode{-m}, \literalcode{--source-map} & Embed source mapping in the generated JavaScript; disabled by default. No separate map file is emitted. \\
+\literalcode{--debug-pp} & Include source-position annotations in the configurable intermediate-code pretty printers; disabled by default. Use with \literalcode{-v} to obtain those dumps. \\
+\literalcode{--pp-pos-format FMT} & Select \literalcode{inline}, \literalcode{comment}, \literalcode{bracket}, or \literalcode{none} for position annotations. Default: \literalcode{inline}. This does not enable annotations by itself. \\
+\literalcode{--emit-ir-sexp} & Compile source through optimized IR, emit \literalcode{troupe-ir-sexp} text, and stop before generating the main unit's JavaScript. Default destination: standard output. \\
+\literalcode{--ingest-ir-sexp} & Read an IR document instead of Troupe source and generate program JavaScript through the backend. The document must be suitable for standalone program compilation. \\
+\literalcode{--update-deps} & Rebuild the program's module graph and establish or refresh its \literalcode{.deps.json} pins. Ordinary compilation checks existing pins instead. \\
+\literalcode{--datatype-hashes} & Print each datatype group declared in the input file as its content hash, two spaces, and canonical form; stop before the main unit's backend. \\
+\literalcode{-i}, \literalcode{--text-ir} & With no file or other option, run the line-oriented serialized-IR compiler service, returning JavaScript text. \\
+\literalcode{-j}, \literalcode{--json-ir} & With no file or other option, run the same service with JSON responses containing generated code and metadata. \\
+\bottomrule
+\end{longtable}
+Long options with arguments also accept \literalcode{=}, for example
+\literalcode{--pp-pos-format=comment}. Unknown options are rejected. There is no
+\literalcode{--version} option in this parser.
+
+\subsection{Libraries and module dependencies}
+A library must provide an interface describing the names available to
+its importers. Library compilation therefore produces both JavaScript
+and an export-interface file. With \literalcode{-l}, the source's final
+expression must be an export list as
+described in Section~\ref{sec:imports}. The default output for
+\literalcode{path/Library.trp} is \literalcode{path/out/Library.js}, with
+\literalcode{path/out/Library.exports} beside it. With an explicit output path,
+the interface uses that path with a final \literalcode{.js} replaced by
+\literalcode{.exports}; if the path does not end in \literalcode{.js}, \literalcode{.exports}
+is appended. Library mode does not introduce the main program's
+\literalcode{authority} binding.
+
+A program may also import modules by relative path. The compiler follows
+these imports and compiles their dependencies before compiling the main
+file. Each module produces \literalcode{out/Name.js} and
+\literalcode{out/Name.exports} in an \literalcode{out} subdirectory beside
+its source. The interface records the module's content hash. The main program's \literalcode{-o}
+option changes only the main output path; the module files stay beside
+their sources.
+
+Modules are recompiled on every program compilation. The compiler passes
+\literalcode{--no-rawopt} and \literalcode{--debug} to these module
+compilations when requested. It does not pass the other diagnostic
+switches: verbose dumps and source maps apply only to the main file.
+
+The program records its expected module identities in a dependencies
+file, as explained in Section~\ref{sec:module-builds}. The commands below record these
+identities and then compile the program.
+
+\begin{verbatim}
+bin/troupec --update-deps path/to/main.trp
+bin/troupec path/to/main.trp -o path/to/main.js
+\end{verbatim}
+The first command establishes or refreshes
+\literalcode{path/to/main.deps.json}; the \literalcode{.trp} suffix is replaced, not
+retained. It also compiles the main program to
+\literalcode{path/to/out/main.js}. That output path is fixed by the update operation
+and takes precedence over a user-supplied \literalcode{-o}. The report marks added
+pins with \literalcode{+}, changed pins with \literalcode{~}, and removed pins with
+\literalcode{-}. Unchanged pins are not individually printed.
+
+The second command checks the recorded identities. A missing pin, a
+changed module hash, or a malformed dependencies file causes compilation
+to fail. When a dependency change is intentional, the first command must
+be run again to record the new identity. An update can also replace a
+malformed old file, since it records the current dependencies afresh.
+
+The update option cannot be combined with \literalcode{--lib}. A
+standalone library compilation has no program dependency pins with which
+to resolve a relative module import. A component containing such imports
+must be compiled through the program that imports it.
+
+The dependencies file must remain available during execution. The generated
+program records its location and the project root for module resolution.
+Paths are recorded from the compiler invocation. An absolute input path
+avoids making these recorded paths depend on the execution working directory.
+
+\subsection{Library and native-interface discovery}
+Bare library imports, such as \literalcode{import List}, refer to the
+libraries installed with Troupe. To find their interfaces, the compiler
+needs the installation root. It first
+tries to locate that root using the executable path and the \literalcode{.troupe-root}
+marker. The executable must be under \literalcode{bin/} and named
+\literalcode{troupec}. If that fails,
+it uses the \literalcode{TROUPE} environment variable. Self-location takes priority
+over that variable. There is no separate include-path option.
+
+The interfaces for bare library imports are installed in
+\literalcode{lib/out/Name.exports}. Native requirements use
+\literalcode{ffi/Name.exports}. Relative module
+imports resolve from the importing file, independently of these installed
+locations. Missing interfaces or missing selected exports are compilation
+errors. A native manifest describes names and optional operator fixities;
+it cannot declare datatype groups, a module hash, or a core ambient builtin.
+A native interface tells the compiler which names may be used, but does
+not supply the code that implements them. The execution host must provide
+that implementation, as described in Section~\ref{sec:native-require}.
+
+\subsection{Compiler dumps}
+The compiler transforms a program through several intermediate
+representations before generating JavaScript. The option \literalcode{-v}
+prints the stage headings and parsed syntax, and saves the intermediate
+representations so that a transformation can be inspected. These dumps
+use the directory \literalcode{out/} under the working directory. They are not relocated by \literalcode{-o}. Repeated compilations overwrite
+these names; separate working directories are appropriate when preserving
+several compilations' dumps.
+\begin{longtable}{P{.35\linewidth}P{.59\linewidth}}
+\toprule Dump file & Representation \\\midrule\endhead
+\literalcode{out/out.syntax} & Parsed syntax after import resolution, with flat operator chains; also echoed to standard output. \\
+\literalcode{out/out.opreassoc} & Syntax after precedence and associativity resolution. \\
+\literalcode{out/out.nopats} & After variant folding and pattern-match elimination. \\
+\literalcode{out/out.lowered} & Lowered function and binding forms. \\
+\literalcode{out/out.alpha} & Renamed variables and resolved value references. \\
+\literalcode{out/out.cps} & Continuation-passing representation. \\
+\literalcode{out/out.cpsopt} & Rewritten continuation-passing representation. \\
+\literalcode{out/out.ir} & Closure-converted intermediate representation. \\
+\literalcode{out/out.iropt} & Optimized intermediate representation. \\
+\literalcode{out/out.rawout} & Raw representation before Raw optimization. \\
+\literalcode{out/out.rawopt} & Optimized Raw representation; not written with \literalcode{--no-rawopt}. \\
+\literalcode{out/out.stack} & Stack-layout representation used for JavaScript emission. \\
+\bottomrule
+\end{longtable}
+Only stages actually reached are dumped. For example,
+\literalcode{--datatype-hashes} stops before pattern elimination, and
+\literalcode{--emit-ir-sexp} stops before Raw conversion. An old dump file from a
+previous invocation is not removed merely because the new invocation skips
+its stage.
+
+The option \literalcode{--debug-pp} controls the configurable printers for IR, Raw, and Stack
+dumps; it does not uniformly annotate every earlier syntax dump.
+The option \literalcode{--pp-pos-format} defaults to \literalcode{inline}; the format \literalcode{comment} uses
+comment-style positions, \literalcode{bracket} bracketed positions, and
+\literalcode{none} suppresses them. An unrecognized format silently falls back to
+\literalcode{inline}. If the option repeats, the first value is used.
+These are presentation controls, not changes to program semantics or to the
+positions retained in emitted IR documents.
+
+\subsection{Source maps and debugging}
+A source map relates positions in the generated JavaScript to positions
+in the Troupe source. The option \literalcode{-m} includes this mapping
+in the compiled file, allowing Troupe's error reporting and JavaScript
+debugging tools to identify the corresponding source locations.
+
+The compiler stores the map in two forms: a non-enumerable
+\literalcode{__sourceMap} property for Troupe's error reporting, and an
+inline Base64 \literalcode{sourceMappingURL} comment for JavaScript tools.
+It does not write a separate \literalcode{.map} file. The option
+\literalcode{-d} has a different purpose: it inserts debug calls that
+identify entries into generated functions. Either option may be used
+without the other.
+
+The main-unit mapping option is not propagated to modules compiled ahead of
+it. It is also not implemented by the \literalcode{--ingest-ir-sexp} path. The
+JSON serialized-IR service has its own source-map metadata in its responses.
+
+\subsection{IR serialization and verification}
+The compiler can save a program's intermediate representation (IR) and
+later compile that representation to JavaScript. This permits inspection
+of the IR or separate use of the compiler backend. The first command
+below writes the IR document; the second reads it and generates JavaScript.
+\begin{verbatim}
+bin/troupec --emit-ir-sexp program.trp -o program.ir.sexp
+bin/troupec --ingest-ir-sexp program.ir.sexp -o program.js
+\end{verbatim}
+Emission uses optimized IR and retains source positions. It does not produce
+the main unit's JavaScript or export interface. If the source imports program
+modules, the prerequisite module compilations still occur and enforce their
+pins. Use \literalcode{-o} when combining emission with \literalcode{-v}: verbose output
+would otherwise be mixed with the document on standard output. The IR text
+writer does not create missing destination directories.
+
+Reading an IR document begins compilation at a later stage than reading
+Troupe source. The compiler parses the complete
+\literalcode{troupe-ir-sexp} document, converts it to Raw, optionally
+optimizes that representation, assigns the stack layout, and emits
+JavaScript. It does not repeat the source frontend's work: it neither
+discovers imported program modules nor records their lookup paths, and
+it does not reconstruct datatype export interfaces.
+
+The IR input must therefore already be suitable for standalone program
+compilation. In particular, this mode does not turn a program's imports
+into a self-contained bundle. Its output directory must also exist
+before the command runs.
+
+The options \literalcode{--no-rawopt}, \literalcode{--debug}, and \literalcode{-o} affect ingestion.
+The options \literalcode{-v}, \literalcode{-m}, and the pretty-print switches have no effect on this
+path. It always generates program-mode code: \literalcode{-l} does not turn it into
+a library, although that flag still changes default output naming. An
+ingestion command should therefore specify its output path explicitly and
+omit library mode.
+
+IR round-trip verification is provided by the compiler test suites.
+The suite \literalcode{ir-sexp-test} checks generated and hand-built IR, and
+the suite \literalcode{ir-sexp-corpus-test} checks IR produced by the frontend, including
+module units. Their laws cover both position-preserving round trips and
+round trips with positions erased. They are development checks, not an
+additional source-compilation mode. The former command-line option
+\literalcode{--verify-ir-sexp}, mentioned in older developer documentation,
+is no longer supported.
+
+\subsection{Datatype hashes}
+Syntactic-variant declaration groups have content-based identities.
+The option \literalcode{--datatype-hashes} displays these identities
+alongside the canonical forms from which they are computed. It reports
+only groups declared in the requested input file, not imported groups. Each line contains the normalized group's hash
+and canonical form. A file with no local groups prints no report lines.
+The report goes to standard output; \literalcode{-o} does not redirect it. These
+are datatype-group fingerprints, not module-content hashes.
+
+Import resolution, operator reassociation, and variant validation happen
+before the report. With \literalcode{-l}, export-list validation also occurs. For a
+program with module imports, the driver has already compiled its dependencies
+before reaching the report. Consequently this mode can write module artifacts,
+and is not a full check of the main program's later compilation stages.
+The option \literalcode{-v} adds stage output to standard output as usual.
+
+\subsection{Serialized-IR services}
+The invocations \literalcode{bin/troupec -i} and \literalcode{bin/troupec -j} start
+services used by the host runtime to compile serialized IR. Each reads
+lines from standard input until EOF; neither accepts Troupe source as an
+interactive language prompt.
+A request line contains a Base64-encoded serialized IR unit; the compiler
+validates its decoding and emits the compiled response followed by a blank
+line delimiter. A line beginning \literalcode{!ECHO } is echoed without that prefix,
+also followed by the delimiter. Decoding diagnostics use standard error,
+while protocol error markers remain on standard output.
+
+The text mode returns JavaScript text. JSON mode returns code together with
+library references, function identity, and source-map metadata. Both services
+use Raw optimization and disable generated debug calls. Invoke a service with
+its one mode flag and no filename or additional options.
+
+\subsection{Compilation modes and wrapper scripts}
+The compilation modes serve different tasks: compiling source, reading
+IR, updating dependencies, or producing a report. A command should select
+one of these tasks. Some combinations are nevertheless accepted by the
+parser; their behavior is as follows:
+\begin{itemize}
+\item Help and the two service modes are selected by their exact standalone
+invocations. With a filename, a lone \literalcode{-h}, \literalcode{-i}, or \literalcode{-j} is
+accepted but ordinary source compilation runs instead. Combining help or text
+service mode with other flags in a file invocation is rejected; JSON service
+mode is accepted in such combinations but has no service effect.
+\item For file invocations, ingestion takes precedence over dependency update;
+dependency update takes precedence over ordinary source compilation. Within
+source compilation, datatype reporting stops before IR emission, which stops
+before JavaScript emission.
+\item Datatype reporting and IR emission exit before a dependency update
+writes its pins. An invocation combining \literalcode{--update-deps} with
+\literalcode{--datatype-hashes} or \literalcode{--emit-ir-sexp} therefore leaves
+the pins unchanged even if the report succeeds.
+\end{itemize}
+The script \literalcode{local.sh} combines compilation and execution. It adds
+\literalcode{-m} and a temporary output path, then invokes the local runtime.
+Its argument routing reserves \literalcode{-d}/\literalcode{--debug}, \literalcode{-l}, and
+\literalcode{-i} for runtime meanings; use \literalcode{bin/troupec} directly for compiler
+debugging, library compilation, and IR service modes. The wrapper's
+\literalcode{--keep-temp} retains its temporary JavaScript and is not a compiler
+option. Arguments after \literalcode{--} go to the application. Use the compiler
+directly for explicit output paths and for report, update, and IR modes,
+which are not ordinary compile-and-run requests.
+
+The compiler driver is defined in \literalcode{compiler/app/Main.hs}, and its
+stages and interface emission are defined in \literalcode{compiler/src/Pipeline.hs}.
+Library discovery and manifest checks are implemented in
+\literalcode{compiler/src/ProcessImports.hs}. The wrapper's argument routing is
+implemented in \literalcode{scripts/troupe-common.sh} and \literalcode{local.sh}.

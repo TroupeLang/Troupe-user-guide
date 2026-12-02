@@ -1,0 +1,108 @@
+\section{Declarations and modules}
+\label{sec:language-details}
+A source file can declare operators and syntactic variants or import
+them from a module. In either case, the compiler needs their declarations
+before it can interpret the expressions that use them. An operator
+declaration determines how adjacent applications group; a variant
+declaration determines which constructors belong to the same variant.
+Modules make these declarations available together with the functions
+that use them.
+
+\subsection{File headers and declaration order}
+The beginning of a source file contains its imports and native
+requirements. These declarations can appear in either order, so an import
+may be followed by a native requirement and then another import. Operator
+fixity declarations come next, followed by syntactic-variant declarations.
+The program expression comes last. Declarations inside that expression,
+such as local \literalcode{val} and \literalcode{fun} bindings, follow the
+ordinary scoping rules described in Section~\ref{sec:language}.
+
+\input{chapters/operators-reference.tex}
+\input{chapters/variant-details.tex}
+\subsection{Module builds, identity, and initialization}
+\label{sec:module-builds}
+An imported module must be compiled before the program that uses it.
+The compiler follows module imports and builds their dependencies first.
+It identifies each compiled module by a content hash that includes the
+identities of that module's own dependencies. A change to a dependency can
+therefore change the identity of a module even when its source is unchanged.
+
+The program records the expected module identities in an adjacent
+\literalcode{.deps.json} file. These recorded identities are called
+\emph{dependency pins}. The command
+\literalcode{bin/troupec --update-deps path/to/main.trp} creates or refreshes
+that file. Ordinary compilation checks the recorded identities and rejects
+missing or changed dependencies. A change that gives an imported module a new identity therefore requires
+an explicit update before the program can use that version. The dependencies file must remain available during execution,
+because the runtime also uses it to locate the compiled modules.
+Section~\ref{sec:compiler-options} describes the generated files and build
+options; \literalcode{docs/MODULES.md} gives the deployment rules.
+
+When a module is loaded, the runtime links its dependencies and evaluates
+its exports. Later references within the same host runtime share the
+resulting export table. In particular, spawning another actor does not
+initialize its imported modules again. An action that must run in each
+calling actor should therefore be placed in an exported function and
+called by that actor. If the function needs authority, the caller must
+supply it explicitly: the main program's initial \literalcode{authority}
+binding is outside the module environment.
+
+\subsection{Native modules}
+
+\label{sec:native-require}
+A native module is a named group of primitives implemented by the host
+runtime. A program declares a dependency on such a module with
+\literalcode{require native}, in the same part of the header as imports. Native requirements and imports
+may be interleaved, but must precede fixity and syntactic-variant
+declarations. The naming modifiers mirror ordinary imports:
+\begin{description}
+\item[\literalcode{require native FFIDemo}.]
+The declared names are available both bare and through \literalcode{FFIDemo}.
+\item[\literalcode{require native FFIDemo as F}.]
+The qualifier is \literalcode{F}; bare names remain available.
+\item[\literalcode{require native qualified FFIDemo as F}.]
+The declared names are available only through the qualifier \literalcode{F}.
+\item[\literalcode{require native { ffiDemoAdd } FFIDemo}.]
+Only the selected name is imported.
+\end{description}
+Selection retains bare and qualified access to the selected name.
+For example, the last declaration provides both \literalcode{ffiDemoAdd}
+and \literalcode{FFIDemo.ffiDemoAdd}. An alias \literalcode{F} changes the
+qualified name to \literalcode{F.ffiDemoAdd}.
+\guideexample[firstline=2]{tests/rt/pos/ffi/require-native-qualified.trp}{A qualified native requirement provides access to the service (excerpt).}
+
+In this example, the qualifier \literalcode{FFIDemo} identifies the native
+module in each call. Declaring the requirement makes those names available;
+the calls must still satisfy the primitives' argument, authority,
+information-flow, and host-service checks.
+
+A Troupe library can wrap native primitives in an interface convenient for
+application code. Such a library carries its own native requirements.
+For example, \literalcode{import SimpleFileIO} supplies the library's
+functions together with its requirement on \literalcode{SimpleFiles}.
+A program using those functions needs no separate native declaration.
+The wrapper may also change the form of a result: the library's
+\literalcode{OK}/\literalcode{ERR} values differ from the tagged records
+returned by the underlying primitives. Code that calls a primitive
+directly must use that primitive's result format.
+
+Compilation checks the native module's interface manifest in
+\literalcode{$TROUPE/ffi/Name.exports}. An unknown module or a selection
+naming an undeclared export is a compilation error. Native names are
+not ambient built-ins: using one without the corresponding requirement
+produces a diagnostic identifying the missing declaration. Native
+interfaces export values, not syntactic-variant declaration groups.
+
+An interface tells the compiler which names a native module exports.
+Executing a call also requires the host to provide an implementation of
+that module. If the host has not registered one, linking fails with the
+message \literalcode{native module 'Name' is not available on this runtime}.
+For example, the Node host supplies \literalcode{SimpleFiles} and
+\literalcode{Tty}, while the browser host does not.
+
+The same requirement applies to code received from another node. A
+serialized closure can refer to a native service, but it does not contain
+that service's implementation. The receiving host must provide its own.
+The library reference specifies which hosts support each service and
+which result forms its operations return.
+

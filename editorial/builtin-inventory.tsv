@@ -1,0 +1,108 @@
+name	intended_use	implementation	manual_location/recommendation
+$$authorityarg	compiler-generated binding	compiler/src/CaseElimination.hs:34; compiler/src/IR2Raw.hs:447 (special-cased local argument; no UserRuntime member required)	chapters/builtins-internal.tex#sec:internal-authorityarg
+adv	application builtin	rt/src/builtins/adv.mts:53; BuiltinAdv assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-adversary
+ladv	pedagogical/security test hook	rt/src/builtins/adv.mts:97; BuiltinAdv assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-ladv; outer-label sink check; missing explicit level assertion
+attenuate	application builtin	rt/src/builtins/attenuate.mts:11; BuiltinAttenuate assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-label-operations
+_blockThread	runtime service support	rt/src/builtins/thread.mts:8; BuiltinThread assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-block-thread
+blockdecl	application builtin	rt/src/builtins/blockinglabel.mts:10; BuiltinBlockingLabel assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-blocking-downgrades
+blockdeclto	application builtin	rt/src/builtins/blockinglabel.mts:15; BuiltinBlockingLabel assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-blocking-downgrades
+blockdown	application builtin	rt/src/builtins/blockinglabel.mts:37; BuiltinBlockingLabel assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-blocking-downgrades
+blockdownto	application builtin	rt/src/builtins/blockinglabel.mts:43; BuiltinBlockingLabel assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-blocking-downgrades
+blockendorse	application builtin	rt/src/builtins/blockinglabel.mts:23; BuiltinBlockingLabel assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-blocking-downgrades
+blockendorseto	application builtin	rt/src/builtins/blockinglabel.mts:28; BuiltinBlockingLabel assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-blocking-downgrades
+bigAdd	application builtin	rt/src/builtins/bigint.mts:110; BuiltinBigInt assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-numbers
+bigSub	application builtin	rt/src/builtins/bigint.mts:111; BuiltinBigInt assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-numbers
+bigMul	application builtin	rt/src/builtins/bigint.mts:112; BuiltinBigInt assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-numbers
+bigDiv	application builtin	rt/src/builtins/bigint.mts:114; BuiltinBigInt assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-numbers
+bigMod	application builtin	rt/src/builtins/bigint.mts:127; BuiltinBigInt assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-numbers
+bigNeg	application builtin	rt/src/builtins/bigint.mts:103; BuiltinBigInt assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-numbers
+bigCmp	application builtin	rt/src/builtins/bigint.mts:140; BuiltinBigInt assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-numbers
+bigFromInt	application builtin	rt/src/builtins/bigint.mts:78; BuiltinBigInt assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-numbers
+bigFromLiteral	compiler support	rt/src/builtins/bigint.mts:61; BuiltinBigInt assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-bigliteral
+bigFromString	application builtin	rt/src/builtins/bigint.mts:67; BuiltinBigInt assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-numbers
+bigToInt	application builtin	rt/src/builtins/bigint.mts:88; BuiltinBigInt assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-numbers
+bigToString	application builtin	rt/src/builtins/bigint.mts:98; BuiltinBigInt assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-numbers
+base64Decode	application builtin	rt/src/builtins/codec.mts:172; BuiltinCodec assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-codecs
+base64Encode	application builtin	rt/src/builtins/codec.mts:156; BuiltinCodec assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-codecs
+cert	pedagogical/security test hook	rt/src/builtins/adv.mts:75; BuiltinAdv assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-cert
+charCodeAtWithDefault	application builtin	rt/src/builtins/string.mts:9; BuiltinString assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-strings
+charFromCode	application builtin	rt/src/builtins/string.mts:37; BuiltinString assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-strings
+coalesce	application builtin	rt/src/builtins/coalesce.mts:9; BuiltinCoalesce assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-label-operations
+consume	runtime receive support	rt/src/builtins/receive.mts:79; BuiltinReceive assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-consume
+consumeWithAuthority	mailbox semantic test/support interface	rt/src/builtins/receive.mts:159; BuiltinReceive assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-consume-authority
+_debug	diagnostic output	rt/src/builtins/debugutils.mts:23; BuiltinDebugUtils assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-debug
+debugMbox	diagnostic output	rt/src/builtins/debugutils.mts:48; BuiltinDebugUtils assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-debugmbox
+debugpc	diagnostic output	rt/src/builtins/debugutils.mts:17; BuiltinDebugUtils assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-debugpc
+debugValue	diagnostic output	rt/src/builtins/debugValue.mts:167; BuiltinDebugValue assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-debugvalue
+declassify	application builtin	rt/src/builtins/declassify.mts:16; BuiltinDeclassify assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-value-downgrades
+declassifyType	application builtin	rt/src/builtins/declassify.mts:20; BuiltinDeclassify assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-value-downgrades
+disableRangedReceive	application builtin	rt/src/builtins/mboxclear.mts:21; BuiltinMboxClear assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-receive-regions
+downgrade	application builtin	rt/src/builtins/declassify.mts:25; BuiltinDeclassify assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-value-downgrades
+downgradeType	application builtin	rt/src/builtins/declassify.mts:29; BuiltinDeclassify assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-value-downgrades
+enableRangedReceive	application builtin	rt/src/builtins/mboxclear.mts:11; BuiltinMboxClear assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-receive-regions
+endorse	application builtin	rt/src/builtins/declassify.mts:8; BuiltinDeclassify assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-value-downgrades
+endorseType	application builtin	rt/src/builtins/declassify.mts:12; BuiltinDeclassify assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-value-downgrades
+exit	application builtin	rt/src/builtins/exit.mts:11; BuiltinExit assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-termination
+floor	application builtin	rt/src/builtins/math.mts:15; BuiltinMath assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-numbers
+flowsTo	application builtin	rt/src/builtins/levelops.mts:16; BuiltinLevOps assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-label-operations
+freadln	application builtin	rt/src/builtins/stdio.mts:178; BuiltinStdIo assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-stdio
+freadlnAtLevel	application builtin	rt/src/builtins/stdio.mts:184; BuiltinStdIo assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-stdio
+fwrite	application builtin	rt/src/builtins/stdio.mts:257; BuiltinStdIo assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-output
+fwriteln	application builtin	rt/src/builtins/stdio.mts:284; BuiltinStdIo assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-output
+fwritelnWithLabels	application builtin	rt/src/builtins/stdio.mts:293; BuiltinStdIo assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-output
+inputLine	application builtin	rt/src/builtins/stdio.mts:320; BuiltinStdIo assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-stdio
+print	application builtin	rt/src/builtins/stdio.mts:308; BuiltinStdIo assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-output
+printString	application builtin	rt/src/builtins/stdio.mts:302; BuiltinStdIo assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-output
+printWithLabels	application builtin	rt/src/builtins/stdio.mts:314; BuiltinStdIo assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-output
+getTime	application builtin	rt/src/builtins/getTime.mts:11; BuiltinGetTime assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-program-environment
+getCliArgs	application builtin	rt/src/builtins/cliargs.mts:11; BuiltinCliArgs assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-program-environment
+getType	application builtin	rt/src/builtins/types.mts:13; BuiltinTypeInformation assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-structures
+gunzip	application builtin	rt/src/builtins/codec.mts:125; BuiltinCodec assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-codecs
+gzip	application builtin	rt/src/builtins/codec.mts:100; BuiltinCodec assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-codecs
+getNanoTime	application builtin	rt/src/builtins/getTime.mts:20; BuiltinGetTime assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-program-environment
+_getSystemProcess	legacy service support (defective)	rt/src/builtins/spawn.mts:11; BuiltinSpawn assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-system-process; raw/labeled assertion mismatch; omits continuation return
+guard	application builtin	rt/src/builtins/receive.mts:232; BuiltinReceive assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-confinement
+intToString	application builtin	rt/src/builtins/stringToInt.mts:15; BuiltinStringToInt assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-strings
+listToTuple	application builtin	rt/src/builtins/listToTuple.mts:10; BuiltinListToTuple assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-structures
+levelOf	application builtin	rt/src/builtins/levelops.mts:10; BuiltinLevOps assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-label-operations
+mkuuid	application builtin	rt/src/builtins/mkuuid.mts:8; BuiltinMkUuid assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-program-environment
+mkSecret	pedagogical/security test hook	rt/src/builtins/adv.mts:47; BuiltinAdv assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-mksecret
+monitorlocal	application builtin	rt/src/builtins/monitor.mts:8; BuiltinMonitors assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-termination
+newlabel	application builtin	rt/src/builtins/levelops.mts:28; BuiltinLevOps assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-label-operations
+node	application builtin	rt/src/builtins/nodeutil.mts:13; BuiltinNodeUtils assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-nodes
+_pc	runtime inspection/service support	rt/src/builtins/thread.mts:14; BuiltinThread assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-thread-labels
+_bl	runtime inspection/service support	rt/src/builtins/thread.mts:20; BuiltinThread assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-thread-labels
+peek	runtime receive support	rt/src/builtins/receive.mts:43; BuiltinReceive assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-peek
+raiseTrust	application builtin	rt/src/builtins/raiseTrust.mts:15; BuiltinRaiseTrust assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-nodes
+random	application builtin	rt/src/builtins/math.mts:10; BuiltinMath assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtin-random
+receive	application builtin	rt/src/builtins/receive.mts:281; BuiltinReceive assembled by rt/src/UserRuntime.mts; trp-rt/service.trp:63; rt/src/runtimeMonitored.mts:530 loads service table	chapters/builtins-stateful.tex#sec:reference-receive-regions
+recordExtend	application builtin	rt/src/builtins/recordReflection.mts:11; BuiltinRecordReflection assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-structures
+recordToList	application builtin	rt/src/builtins/recordToList.mts:11; BuiltinRecordToList assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-structures
+register	application builtin	rt/src/builtins/whereis.mts:34; BuiltinRegistry assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-nodes
+_resetScheduler	scheduler administration/test support	rt/src/builtins/exit.mts:27; BuiltinExit assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-reset-scheduler
+rcv	application builtin	rt/src/builtins/receive.mts:290; BuiltinReceive assembled by rt/src/UserRuntime.mts; trp-rt/service.trp:40; rt/src/runtimeMonitored.mts:530 loads service table	chapters/builtins-stateful.tex#sec:reference-receive-regions
+rcvp	application builtin	rt/src/builtins/receive.mts:285; BuiltinReceive assembled by rt/src/UserRuntime.mts; trp-rt/service.trp:61; rt/src/runtimeMonitored.mts:530 loads service table	chapters/builtins-stateful.tex#sec:reference-receive-regions
+sandbox	application builtin	rt/src/builtins/sandbox.mts:140; BuiltinSandbox assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-confinement
+save	application builtin	rt/src/builtins/persist.mts:94; BuiltinPersist assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-persistence
+send	application builtin	rt/src/builtins/send.mts:8; BuiltinSend assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-processes
+self	application builtin	rt/src/builtins/self.mts:10; BuiltinSelf assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-processes
+_servicetest	runtime service test hook	rt/src/builtins/service.mts:5; BuiltinService assembled by rt/src/UserRuntime.mts; trp-rt/service.trp:69; rt/src/runtimeMonitored.mts:530 loads service table	chapters/builtins-internal.tex#sec:internal-service-test
+_setProcessDebuggingName	diagnostic configuration	rt/src/builtins/debugutils.mts:11; BuiltinDebugUtils assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-debug-name
+_setFailureRate	legacy test hook (defective)	rt/src/builtins/debugutils.mts:28; BuiltinDebugUtils assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-failure-rate; nonexistent LVal.getTroupeType; failureRate/failureStartTime have no runtime readers
+setStdioLevel	application builtin	rt/src/builtins/stdio.mts:202; BuiltinStdIo assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-output
+sleep	application builtin	rt/src/builtins/sleep.mts:7; BuiltinSleep assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-processes
+spawn	application builtin	rt/src/builtins/spawn.mts:18; BuiltinSpawn assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-processes
+sqrt	application builtin	rt/src/builtins/math.mts:20; BuiltinMath assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-numbers
+substring	application builtin	rt/src/builtins/string.mts:48; BuiltinString assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-strings
+stdin	application builtin	rt/src/builtins/stdio.mts:163; BuiltinStdIo assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-stdio
+stdout	application builtin	rt/src/builtins/stdio.mts:164; BuiltinStdIo assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-stdio
+stderr	application builtin	rt/src/builtins/stdio.mts:165; BuiltinStdIo assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-stdio
+strIndexOf	application builtin	rt/src/builtins/string.mts:72; BuiltinString assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-strings
+stringToInt	application builtin	rt/src/builtins/stringToInt.mts:9; BuiltinStringToInt assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-strings
+strlen	application builtin	rt/src/builtins/string.mts:26; BuiltinString assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-strings
+restore	application builtin	rt/src/builtins/persist.mts:113; BuiltinPersist assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-persistence
+toStringL	application builtin	rt/src/builtins/toString.mts:20; BuiltinToString assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-strings
+toString	application builtin	rt/src/builtins/toString.mts:8; BuiltinToString assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-strings
+trapSigterm	application builtin	rt/src/builtins/signals.mts:162; BuiltinSignals assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-termination
+untrapSigterm	application builtin	rt/src/builtins/signals.mts:194; BuiltinSignals assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-termination
+whereis	application builtin	rt/src/builtins/whereis.mts:138; BuiltinRegistry assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-nodes

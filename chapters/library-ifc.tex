@@ -1,0 +1,220 @@
+\section{Information-flow and thread libraries}
+\label{sec:library-ifc}
+These libraries combine core primitives into operations for downgrading,
+receiving messages, and scheduling threads. Each operation retains the
+checks of its constituent primitives, and importing a library grants no
+authority. The forms \literalcode{import IfcUtil}, \literalcode{import ThreadUtil}, and
+\literalcode{import timeout} make the qualified names below available.
+
+\subsection{\literalcode{IfcUtil}: information-flow helpers}
+\label{sec:ifcutil}
+The \literalcode{IfcUtil} module combines value and progress downgrades and
+provides a receive operation that manages a region around one call. Its
+downgrade functions take both a held authority capability and a label
+describing the requested target. They remain subject to the core checks
+in Sections~\ref{sec:downgrading} and~\ref{sec:progress}. All functions with
+more than one argument take those arguments in a single tuple.
+
+\subsubsection{Lattice bounds and authority labels}
+\begin{center}
+\begin{tabularx}{\linewidth}{l l Y}
+\toprule
+Export & DC coordinates & Meaning \\
+\midrule
+\literalcode{IfcUtil.bot} & $\dc{\mathsf{true}}{\mathsf{false}}$ &
+Flow bottom: public, strongest integrity. \\
+\literalcode{IfcUtil.top} & $\dc{\mathsf{false}}{\mathsf{true}}$ &
+Flow top: strongest confidentiality, weakest integrity. \\
+\literalcode{IfcUtil.null} & $\dc{\mathsf{true}}{\mathsf{true}}$ &
+Public, weakest integrity; the null authority description. \\
+\literalcode{IfcUtil.root} & $\dc{\mathsf{false}}{\mathsf{false}}$ &
+The root authority description. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+These constants describe policies. In particular, \literalcode{IfcUtil.root}
+describes root authority but does not confer it: a downgrade still requires
+a capability holding the appropriate authority. The constant
+\literalcode{IfcUtil.null} describes public data with weakest integrity,
+whereas flow bottom has strongest integrity.
+
+\subsubsection{\literalcode{invokeAtLevel}}
+The call \literalcode{IfcUtil.invokeAtLevel (f, level)} evaluates \literalcode{f ()}
+with a control dependency on \literalcode{level} and returns its result. It
+introduces this dependency by taking the true branch of a Boolean raised
+to that level, while retaining any higher context already present. The
+blocking label keeps the dependency after the call because the helper
+performs no downgrade on return. Errors and blocking in \literalcode{f} have
+their ordinary behavior.
+
+\subsubsection{Deep value downgrades}
+Downgrading a container's outer label leaves the labels of its contents
+unchanged. The deep downgrade functions also visit supported contents,
+applying the selected operation to each value they encounter. They share
+the argument order \literalcode{(value, auth, target)}:
+\begin{description}
+ \item[\literalcode{IfcUtil.declassifyDeep}] Applies confidentiality declassification
+ to the outer value and recursively to supported contents. Each value's
+ integrity must agree with the requested target's integrity.
+ \item[\literalcode{IfcUtil.endorseDeep}] Applies integrity endorsement to the outer
+ value and recursively to supported contents. Each value's confidentiality
+ must agree with the requested target's confidentiality.
+ \item[\literalcode{IfcUtil.downgradeDeep}] Applies cross-dimensional downgrading
+ to the outer value and recursively to supported contents.
+\end{description}
+Each returns the resulting value. The supported recursive structures are
+lists and tuples of arity two through nine, including their supported nested
+contents. A syntactic variant with a payload is a pair at runtime, so the
+helper traverses its tag and payload and rebuilds an ordinary pair. That
+pair still matches the constructor and compares structurally as before,
+but loses the special constructor-printing flag. Nullary constructors have
+no payload to traverse. Records, closure environments, and tuples outside
+those arities receive the outer downgrade only; their contents are not
+recursively traversed.
+
+At every recursive visit, the helper first calls
+\literalcode{blockdownto (auth, target)}, then applies the selected value downgrade
+and examines the resulting shape. Thus even a deep declassification or deep
+endorsement requires permission for the associated \emph{cross-dimensional
+progress} change. A blocking-label check, value check, nonmalleability guard,
+or nested element's dimension mismatch can stop the traversal. Each visit
+also retains the occurrence floors described in
+Section~\ref{sec:downgrading}. These dependencies can prevent a returned
+label from being exactly the requested \literalcode{target}.
+
+In this excerpt, \literalcode{alice} labels the tuple and its elements.
+This label was defined earlier as \literalcode{`<alice;alice>`}. The call
+endorses them to \literalcode{aliceC}, defined as
+\literalcode{`<alice;#root-integrity>`}, while preserving their confidentiality.
+The complete example sets standard I/O to flow top so that it can display
+the resulting labels. It also exercises declassification and combined
+downgrading on scalars and nested containers; the guide's listing target
+checks the complete fixture with that I/O setting.
+\guideexample[firstline=65,lastline=67,firstnumber=65]{tests/lib/IfcUtil.trp}{The helper endorses a tuple and its elements (excerpt).}
+
+\subsubsection{Combined value and progress downgrades}
+A value downgrade changes the value's label; a progress downgrade changes
+the blocking label. The following helpers perform these two operations in
+sequence. Each takes \literalcode{(value, auth, target)} and returns the value
+produced by the first operation:
+\begin{center}
+\begin{tabularx}{\linewidth}{l l Y}
+\toprule
+Export & First operation & Then \\
+\midrule
+\literalcode{IfcUtil.pdeclassify} & \literalcode{declassify} &
+\literalcode{blockdeclto (auth, target)} \\
+\literalcode{IfcUtil.pendorse} & \literalcode{endorse} &
+\literalcode{blockendorseto (auth, target)} \\
+\literalcode{IfcUtil.pdowngrade} & \literalcode{downgrade} &
+\literalcode{blockdownto (auth, target)} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Each helper first downgrades the outer value, then attempts the progress
+change. Both operations are checked, so the latter can fail after the
+former succeeds. The helpers leave container contents unchanged and use
+the explicit \literalcode{target} argument for progress; they neither capture nor
+restore an earlier blocking label.
+\guideexample{tests/rt/pos/ifc/declenoughauthority.trp}{The helper declassifies the value and lowers blocking dependencies.}
+
+\subsubsection{\literalcode{rcva}}
+The call \literalcode{IfcUtil.rcva (lo, hi, auth, handlers)} opens a receive region for the
+given bounds and authority, executes \literalcode{rcv (lo, hi, handlers)}, then
+closes the region. It returns the selected handler's result after a
+successful close. This is the library counterpart of the core expression
+\literalcode{region lo, hi with auth in rcv (lo, hi, handlers) end}.
+
+The helper performs one selective receive and can block when no eligible
+message matches. Region certification, interval eligibility, handler checks,
+and closing follow the rules in Section~\ref{sec:mailboxes}. These checks
+apply even when the caller supplies authority. A body can therefore run
+in a region whose eventual close is rejected. On success,
+the helper returns the handler result, keeping the region's certification
+Boolean and capability internal to the call.
+
+This excerpt prepares two messages using the earlier \literalcode{aliceC}
+definition. The complete fixture then calls \literalcode{IfcUtil.rcva} from
+flow bottom to \literalcode{aliceC}, with authority attenuated to that label
+and a handler returning its payload. A public point receive takes the
+remaining message, and the fixture prints both results with their labels.
+\guideexample[firstline=94,lastline=98,firstnumber=94]{tests/lib/IfcUtil.trp}{The program prepares two messages for an authorized receive (excerpt).}
+
+\subsection{\literalcode{ThreadUtil}: delayed and repeated callbacks}
+\label{sec:threadutil}
+The \literalcode{ThreadUtil} module schedules a function to run after a delay,
+either once or repeatedly. Each scheduled activity has a manager thread
+that waits and handles cancellation through ordinary mailbox messages.
+The scheduling functions are curried: they take the callback first and
+the delay second, without a tuple. Durations use the milliseconds accepted
+by \literalcode{sleep}. The sleep, send, receive, and callback actions retain
+their normal monitor checks, and scheduling does not guarantee an exact
+wall-clock execution time.
+
+\subsubsection{\literalcode{spawnTimeout}}
+The call \literalcode{ThreadUtil.spawnTimeout f duration} returns the identifier of a newly
+spawned manager thread. The manager sleeps for \literalcode{duration}, sends itself
+an internal trigger, then receives either cancellation or the trigger. On
+the trigger it runs \literalcode{f ()} in that manager thread. The call returns
+the manager identifier without waiting for the delay or callback, and does
+not return the callback's result.
+
+\subsubsection{\literalcode{spawnInterval}}
+The call \literalcode{ThreadUtil.spawnInterval f duration} returns a manager identifier.
+After each sleep and trigger selection, the manager spawns a separate
+callback thread evaluating \literalcode{f i}, where \literalcode{i} starts at zero and
+increases by one. The manager then starts its next sleep.
+
+The manager begins its next delay without waiting for the callback to
+finish, so callbacks can overlap. Scheduling follows these repeated delays
+rather than an absolute clock schedule. Each callback's errors occur in
+its own thread, and cancelling the manager leaves already spawned callbacks
+running.
+
+\subsubsection{\literalcode{cancel}}
+The call \literalcode{ThreadUtil.cancel pid} sends the manager its cancellation message and
+returns the result of \literalcode{send}, normally unit. It does not synchronously
+interrupt sleep or wait for an acknowledgment. A sleeping manager checks its
+mailbox only after waking and posting its trigger. A cancellation queued
+before an eligible trigger can be selected first; one arriving after the
+trigger has been selected cannot undo that callback. This behavior relies
+on the mailbox's message order and eligibility rules, not on the textual
+position of the cancellation handler alone. The caller must supply the
+manager identifier returned by \literalcode{spawnTimeout} or \literalcode{spawnInterval}.
+
+\subsection{\literalcode{timeout}: delayed messages and runtime exit}
+\label{sec:timeout-library}
+The lowercase module \literalcode{timeout} sends a message after a delay or
+requests runtime exit after a delay. Both functions are curried. Their
+timer threads do not handle the cancellation messages sent by
+\literalcode{ThreadUtil.cancel}.
+
+\subsubsection{\literalcode{timeout}}
+The call \literalcode{timeout.timeout who nonce duration} spawns a thread that sleeps for
+\literalcode{duration} milliseconds and then sends \literalcode{nonce} to process
+\literalcode{who}. The return value is the timer thread's identifier. The nonce is
+the payload supplied by the caller, which can be any message value; the
+function does not generate it.
+When several pending operations share a mailbox, their payloads should
+allow the receiver to distinguish the corresponding timeout messages.
+The receiver must select each message with an appropriate handler and
+presence interval. Send or receive restrictions can therefore prevent
+the intended timeout handling.
+
+\subsubsection{\literalcode{exitAfterTimeout}}
+The function \literalcode{exitAfterTimeout} takes four curried arguments:
+\literalcode{auth}, \literalcode{duration}, \literalcode{exitcode}, and
+\literalcode{message}. It spawns a watcher and returns its process identifier. Here \literalcode{exitcode} is a number
+and \literalcode{message} is a string. The watcher generates a fresh
+nonce, arranges a delayed message to itself with \literalcode{timeout.timeout},
+and waits for that nonce. On receiving it, the watcher writes
+\literalcode{message} to standard output, surrounded by newlines, unless the
+message is empty; it then calls \literalcode{exit (auth, exitcode)}.
+
+The \literalcode{exit} operation requires root authority and terminates the host
+runtime, including the watcher. Failure of the optional write or exit
+checks prevents the intended shutdown. The helper therefore schedules a
+shutdown request without guaranteeing a deadline or interruption. Neither
+this library nor the callback library bounds the time taken by a runtime
+operation.
+

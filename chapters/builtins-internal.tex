@@ -1,0 +1,351 @@
+\section{Implementation and diagnostic interfaces}
+\label{sec:builtins-internal}
+The runtime exposes several primitives used by generated code, the receive
+service, and diagnostic programs. This appendix describes their contracts;
+Section~\ref{sec:reference} describes the application interfaces. This organization
+describes their roles; it does not establish a separate API stability policy.
+
+Most names in this appendix can be called from Troupe source just like
+other builtins. The exception is \literalcode{$$authorityarg}, which is an
+internal compiler name. A compiler-recognized name also need not denote a
+working facility: the entries below identify defects in two legacy hooks.
+
+\subsection{Compiler support}
+\label{sec:internal-compiler}
+\subsubsection{\texorpdfstring{\literalcode{$$authorityarg}}{\$\$authorityarg}}
+\label{sec:internal-authorityarg}
+This name denotes the authority argument supplied to the main program.
+The compiler uses it when introducing the ordinary lexical binding
+\literalcode{authority}. It is not a function, takes no explicit argument,
+and has no member in the assembled user runtime: code generation replaces
+the reference with access to the main function's local argument. Library
+compilation does not introduce the main program's implicit authority
+binding. Applications use \literalcode{authority}, subject to the lexical
+scope described in the language reference.
+
+\subsubsection{\literalcode{bigFromLiteral}}
+\label{sec:internal-bigliteral}
+The compiler translates a bigint literal such as \literalcode{123n} into
+a call to this constructor with a digit string. The constructor requires
+a string and returns a bigint whose value and type labels are the join of
+the string's value label and the current PC. It returns the integer
+directly.
+
+The literal syntax supplies a valid string. A direct call with a string
+that the host bigint parser rejects instead raises a host parsing exception;
+the constructor does not catch that exception. A nonstring argument fails
+the dynamic type check. Programs converting input should use
+\literalcode{bigFromString}, which reports a failed conversion as a result.
+
+\subsection{Thread and scheduler support}
+\label{sec:internal-scheduler}
+\subsubsection{\texorpdfstring{\literalcode{_pc} and \literalcode{_bl}}{\_pc and \_bl}}
+\label{sec:internal-thread-labels}
+Both operations take unit and return a label value. The expression
+\literalcode{_pc ()} returns the current PC, with that PC as its value
+label and flow bottom as its type label. The expression
+\literalcode{_bl ()} returns the current blocking label, with the blocking
+label as its value label and flow bottom as its type label. Thus, returning
+a label value does not make the information represented by that value
+public. Both operations check that the argument is unit; this check itself
+joins the argument's type label into the blocking label before it is read.
+
+\subsubsection{\texorpdfstring{\literalcode{_blockThread}}{\_blockThread}}
+\label{sec:internal-block-thread}
+This operation takes unit, marks the current thread as blocked in the
+scheduler, and yields control without returning a Troupe value. The
+receive service uses it when the handler list is empty. It is not a
+timed suspension or an operation that later returns unit; applications
+use \literalcode{sleep} or the receive interfaces for those purposes.
+A nonunit argument fails the dynamic type check. The primitive itself
+does not check for normal execution state.
+
+\subsubsection{\texorpdfstring{\literalcode{_resetScheduler}}{\_resetScheduler}}
+\label{sec:internal-reset-scheduler}
+This operation takes root authority and requires normal execution state.
+It removes every other thread from the scheduler's live-thread table,
+clears the blocked-thread table and runnable queue, and returns unit to
+the caller. It does not perform the ordinary termination-notification
+procedure for each removed thread, nor does it reset the caller's labels,
+mailbox, or global runtime configuration. An argument of another type,
+insufficient authority, or a confined execution state causes an error.
+This is a scheduler administration and test facility rather than a
+thread-cancellation protocol.
+
+\subsubsection{\texorpdfstring{\literalcode{_servicetest}}{\_servicetest}}
+\label{sec:internal-service-test}
+This service-dispatch test takes a number and evaluates the service
+function \literalcode{x + 5}. It returns the numeric sum with the ordinary
+arithmetic label propagation. A nonnumber fails the arithmetic type check.
+The binding exercises the same service dispatch mechanism used by the
+receive functions; it does not send a message or invoke a remote service.
+
+\subsubsection{\texorpdfstring{\literalcode{_getSystemProcess}}{\_getSystemProcess}}
+\label{sec:internal-system-process}
+This legacy service helper is intended to take a node string and construct
+the process identifier for that node's system process. The source contains
+two defects, so it does not currently provide that contract. It passes
+the raw string to a node assertion that expects a labeled value, and it
+returns a labeled identifier directly instead of passing it through the
+runtime's continuation-return operation. An ordinary call with a node
+string therefore cannot be relied upon to return a process identifier.
+The supported spawning interface is \literalcode{spawn}; applications
+should not construct a system-service destination through this hook.
+
+\subsection{Diagnostic output}
+\label{sec:internal-diagnostics}
+Diagnostic output goes directly to the host console. The primitives in
+this subsection do not apply the standard-I/O channel check, do not
+require authority, and do not require normal execution state. They can
+therefore display information that ordinary \literalcode{print} would
+refuse to disclose. Their output is intended for inspection of the
+runtime, not as a program's checked communication channel. Each operation
+returns unit after producing its output.
+
+\subsubsection{\texorpdfstring{\literalcode{_debug}}{\_debug}}
+\label{sec:internal-debug}
+This operation accepts any value and prints its ordinary string
+representation, omitting security labels. It does not return the rendered
+string. The application-level conversion \literalcode{toString} instead
+returns a string carrying the dependencies of the rendering.
+
+\subsubsection{\literalcode{debugpc}}
+\label{sec:internal-debugpc}
+The conventional call \literalcode{debugpc ()} displays the current
+process identifier, PC, blocking label, and handler state. Its argument
+is ignored rather than checked for unit.
+
+\subsubsection{\literalcode{debugMbox}}
+\label{sec:internal-debugmbox}
+The conventional call \literalcode{debugMbox ()} displays the current
+thread's mailbox without removing any messages. It prints the thread
+identifier, number of messages, and mailbox clearance, followed by at
+most the ten newest messages. For each displayed message it shows the
+payload's text, presence label, sender metadata, and quarantine authority
+when present. The payload text omits its security labels; the separate
+label column is the message's presence label. The argument is ignored.
+
+\subsubsection{\literalcode{debugValue}}
+\label{sec:internal-debugvalue}
+This operation prints a tree showing a value's structure and the value
+and type labels at each displayed node. It descends into records, lists,
+and tuples; functions and local objects have descriptive placeholders.
+The current renderer has no bigint case and displays the unknown-type
+placeholder for a bigint.
+
+A pair whose second component is a number is interpreted as
+\literalcode{(value, depth)}. The root has depth zero, and descendants
+beyond the supplied depth are replaced by an ellipsis with their labels.
+All other arguments are displayed as values without a depth limit. This
+argument convention is significant when inspecting a pair such as
+\literalcode{(value, 2)}: it selects depth two rather than displaying the
+pair itself. The depth is not checked for being a nonnegative integer.
+
+\subsection{Process debugging names}
+\label{sec:internal-debug-name}
+To help debugging concurrent programs, one can use a special primitive
+\newline\code{\_setProcessDebuggingName} that
+takes a string argument and uses that string when reporting errors in the process.
+The name also appears in runtime diagnostics, including mailbox and stack
+displays. There is no ordinary builtin that returns the name as a Troupe
+value; diagnostic output is not governed by the program's standard-I/O
+channel policy.
+
+\begin{description}
+    \item [Description] Sets the process name that is used in debugging.
+    \item [Argument] A string value.
+    \item [Returns] Unit.
+    \item [Failure behavior] Fails if the type of the argument is invalid (dynamic type checking).
+\end{description}
+Setting the name requires neither authority nor normal execution state.
+The argument's type label enters the blocking label through the string
+check; the name is then stored for diagnostics without a standard-I/O
+channel check.
+
+\subsection{Mailbox primitives}
+\label{sec:internal-mailbox}
+The selective receive service is implemented by inspecting messages,
+testing handlers, and removing the selected message. The primitives here
+provide the inspection and removal steps. Application programs normally
+use \literalcode{receive}, \literalcode{rcvp}, or \literalcode{rcv}, whose
+handler ordering and receive regions are described in
+Section~\ref{sec:mailboxes}.
+
+Both inspection and removal address the \emph{zero-based index within an
+interval}: index zero means the first message whose presence label lies
+between the supplied bounds, not necessarily the first message in the
+mailbox. The selected value is the whole message pair
+\literalcode{(payload, metadata)}. Inspection leaves that pair in the
+mailbox; removal consumes it. If the requested indexed message is absent,
+the operation blocks until one is available.
+
+The index must be a nonnegative integer for this interpretation to apply.
+The implementation checks only that it is a number. A negative,
+fractional, infinite, or NaN index cannot match the integer position
+counter and can therefore leave the operation waiting indefinitely.
+Each primitive requires normal execution state and checks the tuple
+arity and the indicated argument types.
+
+The following contracts use $PC$ for the current program counter and
+$L_i$, $L_l$, and $L_h$ for the value labels of the index and the two
+bound arguments. The bounds themselves are $lo$ and $hi$. An open receive
+region contributes its active ceiling $\Delta$ and floor $\Phi$, whose
+labels are $L_\Delta$ and $L_\Phi$. These quantities are flow bottom
+outside a region. The tuple-arity check joins the argument tuple's value
+label into the blocking label. The number, label, and authority checks
+join the type labels of the components they inspect. The additional joins
+below describe the mailbox observation after those checks.
+
+\subsubsection{\literalcode{peek}}
+\label{sec:internal-peek}
+The call \literalcode{peek (i, lo, hi)} inspects the indexed message
+without removing it. It has no occurrence, floor, or selection admission
+check. Its observation is instead protected by raising the blocking label
+and labeling the returned message. The blocking label is joined with
+\[
+ L_i\sqcup L_l\sqcup L_h\sqcup hi\sqcup\Delta\sqcup L_\Delta.
+\]
+For a selected message with presence label $P$, both outer labels of the
+returned pair are
+\[
+ P\sqcup PC\sqcup L_i\sqcup L_l\sqcup L_h
+   \sqcup hi\sqcup\Delta\sqcup L_\Delta.
+\]
+The labels already carried by the payload and metadata components remain
+in place. In particular, peeking does not authorize removal and does not
+make a protected payload public.
+
+\subsubsection{\literalcode{consume}}
+\label{sec:internal-consume}
+The call \literalcode{consume (i, lo, hi)} removes and returns the indexed
+message. In addition to argument checks, it requires all three conditions
+\[
+ \begin{array}{rcl}
+ PC\sqcup L_i\sqcup L_l\sqcup L_h &\flows& lo\sqcup\Delta,\\
+ \Phi &\flows& lo,\\
+ L_i\sqcup hi &\flows& lo\sqcup\Delta.
+ \end{array}
+\]
+The first condition constrains the dependencies that cause removal; the
+second prevents reading below the open region's floor; the third
+constrains which part of the mailbox the selection may distinguish.
+A failed condition causes an error before a message is removed.
+
+The blocking label is joined with
+\[
+ L_i\sqcup L_l\sqcup L_h\sqcup hi\sqcup\Delta
+   \sqcup L_\Delta\sqcup L_\Phi.
+\]
+Both outer labels of the result are the join of these terms, $PC$, and
+the selected message's presence label. The payload and metadata retain
+their existing component labels.
+
+\subsubsection{\literalcode{consumeWithAuthority}}
+\label{sec:internal-consume-authority}
+The call takes a four-tuple:
+\begin{verbatim}
+consumeWithAuthority (i, lo, hi, auth)
+\end{verbatim}
+It removes an indexed message using the supplied authority for this
+selection. It neither opens nor closes a receive region, and it rejects
+the call if any receive region is already open. The authority must be an
+authority value; let $L_a$ denote its value label. The occurrence condition
+is
+\[
+ PC\sqcup L_i\sqcup L_l\sqcup L_h\sqcup L_a\flows lo.
+\]
+The active label model must also permit privileged flow from
+$hi\sqcup L_i$ to $lo$ under the supplied authority. Insufficient
+authority or failure of the occurrence condition causes an error before
+removal. The authority authorizes selection; it does not declassify or
+endorse the payload. This selection uses the privileged-flow relation
+directly; it does not add the nonmalleability checks used when certifying
+a receive region.
+
+The blocking label is joined with
+$L_i\sqcup L_l\sqcup L_h\sqcup L_a\sqcup hi$.
+Both outer labels of the returned message pair join those terms with
+$PC$ and the selected message's presence label. No standing receive
+clearance is changed.
+
+\subsection{Information-flow test operations}
+\label{sec:internal-flow-tests}
+These operations support small information-flow experiments. Like
+\literalcode{adv}, the sink checks return unit without transmitting or
+printing their argument. A successful check establishes the particular
+flow condition tested at that call; it does not certify the surrounding
+program.
+
+\subsubsection{\literalcode{cert}}
+\label{sec:internal-cert}
+This operation accepts any value and checks that the join of its deep
+data label and the current blocking label flows to ROOT. ROOT has
+strongest confidentiality and strongest integrity. On success the
+argument's deep data label is joined into the blocking label and the
+operation returns unit. Failure of the flow condition causes an
+information-flow error. The operation requires normal execution state
+and is disabled unless the runtime is in local-only mode.
+
+\subsubsection{\literalcode{ladv}}
+\label{sec:internal-ladv}
+The call \literalcode{ladv (level, value)} checks that the blocking label,
+the value label of \literalcode{value}, and the value label of
+\literalcode{level} jointly flow to the label denoted by
+\literalcode{level}. On success it joins the two operand value labels
+into the blocking label and returns unit; failure causes an
+information-flow error. It requires normal execution state but has no
+local-only restriction.
+
+This check uses the outer value label, not the deep label used by
+\literalcode{adv} and \literalcode{cert}. It therefore does not check all
+protected components of an aggregate. The implementation checks the
+pair's arity but omits an explicit label-type assertion on the first
+component. Supplying another type does not have a specified dynamic
+type-error contract for this hook.
+
+\subsubsection{\literalcode{mkSecret}}
+\label{sec:internal-mksecret}
+This operation accepts any value and returns the same underlying value
+with both outer labels set to flow top. It does not recursively relabel
+aggregate components or create authority, and it does not inspect the
+argument's type or require normal execution state. The ordinary
+\literalcode{raisedTo} expression provides explicit relabeling in program
+source; this helper supplies a convenient top-labeled value for tests.
+
+\subsection{Legacy failure injection}
+\label{sec:internal-failure-injection}
+\subsubsection{\texorpdfstring{\literalcode{_setFailureRate}}{\_setFailureRate}}
+\label{sec:internal-failure-rate}
+The implementation contains branches intended to accept either a numeric
+failure rate or a pair \literalcode{(rate, delay)} with a delay in
+milliseconds. Those branches would set fields on the current thread and
+return unit. They do not describe working failure injection in the
+current runtime.
+
+The dispatch reads a property named \literalcode{getTroupeType}, which
+does not exist on a labeled Troupe value; the available property is
+\literalcode{troupeType}. Ordinary calls therefore enter the invalid
+argument branch. In addition, the thread fields that the other branches
+would set have no readers in the current runtime. There is consequently
+no implemented failure-rate behavior to configure through this name.
+
+\subsection{Generated-code interfaces}
+\label{sec:internal-generated-code}
+Generated JavaScript also calls runtime methods that are not Troupe
+builtins. For example, it constructs labeled values and aggregate values,
+performs primitive operations, and transfers control between compiled
+functions. These methods have JavaScript calling conventions; the presence
+of a method on the runtime object does not make its name available as an
+unbound identifier in Troupe source.
+
+The central implementation is
+\literalcode{rt/src/builtins/UserRuntimeZero.mts}, with interface comments
+that describe its calling conventions. Its comments distinguish
+operations that return raw values, operations that return labeled values,
+and control instructions. The compiler's corresponding calls are emitted
+by \literalcode{compiler/src/Stack2JS.hs}; the translation of values and
+their labels into the lower-level representation is in
+\literalcode{compiler/src/IR2Raw.hs}. These source files are the reference
+for the generated-code calling conventions. This appendix documents the
+compiler-recognized Troupe bindings and selected compiler support, rather
+than every JavaScript method used by generated code.

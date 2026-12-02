@@ -1,0 +1,92 @@
+\section{Source notation}
+\label{sec:source-notation}
+A Troupe source file contains names, literals, punctuation, and keywords.
+The following rules describe how to write names and literals and how to
+include comments. These are rules for program text; a library function
+that reads a number or a data format from a string may accept different
+spellings.
+
+\subsection{Names and comments}
+A name such as \literalcode{count}, \literalcode{item2}, or
+\literalcode{result'} must begin with an ASCII letter or an underscore.
+The remaining characters may be letters, digits, underscores, or
+apostrophes. Names are case-sensitive: the names \literalcode{count} and
+\literalcode{Count} are different. Reserved keywords, such as
+\literalcode{let}, cannot be used as ordinary names. An apostrophe at the
+start has a separate use: it introduces a parameter name such as
+\literalcode{'a} in a syntactic-variant declaration.
+
+A block comment begins with \literalcode{(*} and ends with
+\literalcode{*)}. Comments may nest, so a commented-out passage can itself
+contain block comments. The spelling \literalcode{(*)} instead begins a
+line comment, which ends at the end of its line. Spaces and
+line breaks separate tokens; indentation does not determine the scope of
+a declaration or expression.
+
+\subsection{Numeric literals}
+Ordinary numbers can be written in decimal or with a prefix selecting
+binary, octal, or hexadecimal notation. These spellings produce the same
+kind of number: for example, \literalcode{42} and \literalcode{0x2A}
+denote the same value. A decimal literal ending in \literalcode{n}, such
+as \literalcode{42n}, instead denotes a big integer. The available forms
+are shown below.
+\begin{center}
+\begin{tabular}{ll}
+\toprule Form & Examples \\
+\midrule
+Decimal integer & \literalcode{42}, \literalcode{1_000} \\
+Binary integer & \literalcode{0b1010}, \literalcode{0B1010} \\
+Octal integer & \literalcode{0o755}, \literalcode{0O755} \\
+Hexadecimal integer & \literalcode{0x2A}, \literalcode{0X2a} \\
+Decimal fraction & \literalcode{3.14}, \literalcode{1.0e3}, \literalcode{1.0E-3} \\
+Big integer & \literalcode{42n}, \literalcode{1_000n} \\
+\bottomrule
+\end{tabular}
+\end{center}
+Underscores make long numbers easier to read and do not change their
+values: the literal \literalcode{1_000} denotes the same number as
+\literalcode{1000}. A base prefix must be followed by a digit of that
+base. Further characters may be digits of that base or underscores.
+
+A decimal fraction must have digits on both sides of the point. An
+exponent may follow the fraction, as in \literalcode{1.0e3}, which denotes
+1000. The shorter spelling \literalcode{1e3} is not accepted as a numeric
+literal; neither are \literalcode{.5} and \literalcode{1.}. A leading minus
+applies the negation operator to a number, so \literalcode{-3} is an
+expression formed from that operator and the literal \literalcode{3}.
+
+Changing the base of an ordinary numeric literal does not increase its
+precision. Arbitrary-precision integers require the lowercase
+\literalcode{n} suffix, and their source literals must be decimal. Such
+literals can be used in expressions, but not directly as patterns. To
+match a big-integer value, a program can bind it to a variable and compare
+that variable with the required value. A message handler can perform this
+comparison in its \literalcode{when} guard.
+
+\subsection{String literals}
+A string literal is enclosed in double quotes, as in
+\literalcode{"Hello"}. A backslash introduces an escape sequence when a
+character cannot be written directly in the literal. For example,
+\literalcode{\"} includes a double quote without ending the string, and
+\literalcode{\\} includes a backslash. The escapes \literalcode{\n},
+\literalcode{\r}, and \literalcode{\t} denote newline, carriage return,
+and tab respectively.
+
+Characters can also be given by their codes. The escapes
+\literalcode{\x41}, \literalcode{\u0041}, and \literalcode{\u{41}}
+all denote the letter A. The first takes two hexadecimal digits, the
+second takes four, and the third encloses a Unicode code point in braces.
+Troupe retains these escapes for interpretation by the generated
+JavaScript; the accepted forms therefore differ from those of Standard ML.
+
+Equality compares the characters of the resulting strings. For example,
+the literals \literalcode{"A"} and \literalcode{"\u0041"} denote equal
+strings despite their different spellings. String lengths and positions
+count UTF-16 code units, as described in Section~\ref{sec:library-text}.
+
+A source literal determines the string value passed to a function.
+That function may then interpret the string according to another format.
+For example, \literalcode{Json.parse} reads JSON from the supplied string,
+whereas the encoding operations in \literalcode{BytesAndZips} interpret
+strings as byte data. The source-literal rules do not replace the input
+rules of those libraries.

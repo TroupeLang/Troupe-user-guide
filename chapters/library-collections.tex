@@ -1,0 +1,258 @@
+\section{Sequences, maps, and sets}
+\label{sec:lib-collections}
+The collection modules provide sequences, maps from keys to values, and
+sets of distinct elements. Their operations construct a new value when
+changing a collection, leaving the original available. The operation forms
+below show the argument grouping. For example, \literalcode{List.nth xs i} takes
+two curried arguments, whereas \literalcode{Vector.sub (v, i)} takes one tuple.
+The module prefix is omitted within each module's table.
+
+\subsection{Lists: \literalcode{List}}
+\label{sec:lib-list}
+The \literalcode{List} module operates on the language's list values. Indices start at zero.
+Functions requiring a nonempty list or an existing index fail by pattern
+matching when that requirement is not met; they do not return an option.
+
+\begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
+\toprule Operation & Contract \\\midrule\endhead
+\literalcode{head xs}; \literalcode{tail xs} & First element; list without its first element. Require a nonempty list. \\
+\literalcode{nth xs i} & Element at integer index \literalcode{i}; requires \literalcode{0 <= i < length xs}. \\
+\literalcode{null xs}; \literalcode{length xs} & Test for the empty list; count elements. \\
+\literalcode{exist p xs}; \literalcode{forall p xs} & Test whether any, or every, element satisfies \literalcode{p}. Stop once the answer is determined. \\
+\literalcode{exist' p xs}; \literalcode{forall' p xs} & The corresponding tests that evaluate \literalcode{p} on every element. \\
+\literalcode{elem x xs} & Test whether an element equals \literalcode{x}. \\
+\literalcode{reverse xs} & Reverse the element order. \\
+\literalcode{append xs ys} & Concatenate the two lists. \\
+\literalcode{revAppend xs ys} & Concatenate the reversal of \literalcode{xs} with \literalcode{ys}. \\
+\literalcode{appendAt xs ys i} & Insert \literalcode{ys} before index \literalcode{i} in \literalcode{xs}; use a nonnegative integer index. An index past the end appends. \\
+\literalcode{concat xss} & Concatenate a list of lists, preserving their order. \\
+\literalcode{sublist m n xs} & Elements from index \literalcode{m}, inclusive, to \literalcode{n}, exclusive; use \literalcode{0 <= m <= n}. Stops at the end of the list. \\
+\literalcode{take n xs}; \literalcode{drop n xs} & First \literalcode{n} elements; remainder after them. A nonpositive \literalcode{n} gives \literalcode{[]} or \literalcode{xs}, respectively. An oversized \literalcode{n} gives \literalcode{xs} or \literalcode{[]}. \\
+\literalcode{takeWhile p xs}; \literalcode{dropWhile p xs} & Longest prefix satisfying \literalcode{p}; the remaining suffix. \\
+\literalcode{span p xs} & Return that prefix and suffix as a pair, in one traversal. \\
+\literalcode{map f xs}; \literalcode{mapi f xs} & Apply \literalcode{f} to each element, or to \literalcode{(index, element)}. Preserve output order. \\
+\literalcode{mapPartial f xs} & Apply \literalcode{f}, retain the contents of its \literalcode{SOME} results, and omit its \literalcode{NONE} results. \\
+\literalcode{find p xs} & \literalcode{SOME x} for the first matching element, or \literalcode{NONE}. \\
+\literalcode{filter p xs}; \literalcode{filteri p xs} & Keep elements satisfying the predicate, applied to the element or to \literalcode{(index, element)}. Preserve output order. \\
+\literalcode{partition p xs} & Pair of lists containing the matching and nonmatching elements, each in original order. \\
+\literalcode{revPartition p xs} & The same partition, with both lists reversed. \\
+\literalcode{foldl f z xs} & Traverse left to right with accumulator initially \literalcode{z}; each call is \literalcode{f (element, accumulator)}. \\
+\literalcode{foldr f z xs} & Traverse right to left with the same callback argument order. \\
+\literalcode{foldl1 f xs} & Use the first element as the initial accumulator and fold left over the rest. Requires a nonempty list. \\
+\literalcode{range n} & \literalcode{[0, ..., n-1]}; requires a nonnegative integer. \\
+\literalcode{tabulate n f} & \literalcode{[f 0, ..., f (n-1)]}, with the same requirement on \literalcode{n}. \\
+\literalcode{min less xs}; \literalcode{max less xs} & Minimum or maximum of a nonempty list using the curried strict-order predicate \literalcode{less x y}. \\
+\literalcode{sort less xs} & Sort using that strict-order predicate. Equal elements may change their relative order. \\
+\bottomrule
+\end{longtable}
+
+The distinction between the ordinary and primed predicates matters when
+the predicate has effects. Once \literalcode{exist} finds a match, it stops
+calling the predicate; \literalcode{exist'} continues through the remaining
+elements. Similarly, \literalcode{forall} stops at the first false result,
+whereas \literalcode{forall'} visits every element. All these calls retain
+their ordinary monitor checks and information-flow dependencies.
+
+Evaluation order can also differ from the order of the returned list.
+The functions \literalcode{filter} and \literalcode{filteri} evaluate the tail
+before calling the predicate on the current element. Their predicate calls
+therefore occur from right to left, although the retained elements appear
+in their original order.
+
+\subsection{Paired and association lists: \literalcode{ListPair}}
+The \literalcode{ListPair} module combines elements from two lists into pairs
+and operates on the resulting lists. A list of pairs can also represent
+associations between keys and values. The lookup operations interpret each
+pair in this way, taking the first component as a key and the second as its
+value. An earlier occurrence of a key takes precedence over a later one.
+\begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
+\toprule Operation & Contract \\\midrule\endhead
+\literalcode{zip xs ys} & Pair corresponding elements, stopping when either list ends. \\
+\literalcode{unzip pairs} & Split a list of pairs into a pair of lists. \\
+\literalcode{null pairs}; \literalcode{length pairs}; \literalcode{reverse pairs} & Test whether the list is empty; count its pairs; reverse their order. These are the corresponding \literalcode{List} operations. \\
+\literalcode{append xs ys}; \literalcode{revAppend xs ys} & Concatenate the lists, or concatenate the reversal of \literalcode{xs} with \literalcode{ys}. These are the corresponding \literalcode{List} operations. \\
+\literalcode{findOpt pairs key} & \literalcode{SOME value} for the first equal key, or \literalcode{NONE}. \\
+\literalcode{find pairs key} & The first associated value; fails when the key is absent. \\
+\literalcode{findOrDefault pairs key d} & The first associated value, or \literalcode{d}. \\
+\literalcode{mem pairs key} & Whether an equal key occurs. \\
+\literalcode{map f xs ys} & Map \literalcode{f (x, y)} over the zipped lists. \\
+\literalcode{foldl f z xs ys} & Fold over their zipped pairs; callback \literalcode{f ((x, y), accumulator)}. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Indexed sequences: \literalcode{Vector}}
+The \literalcode{Vector} module provides indexed sequences. A vector is built
+from a list or by applying a function to successive indices; its elements
+can then be read or replaced by index. The operations below hide the tuple
+and tree representation. All indices must be integers within the sequence.
+In particular, \literalcode{update} replaces an existing element. Its bounds
+checking is inconsistent: an invalid index can leave a leaf unchanged or
+fail during a tree lookup. The caller must establish that an index is valid
+before using it.
+\begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
+\toprule Operation & Contract \\\midrule\endhead
+\literalcode{fromList xs}; \literalcode{toList v} & Convert between a vector and a list, preserving order. \\
+\literalcode{tabulate n f} & Build \literalcode{n} elements by calling \literalcode{f} on indices from zero. Requires a nonnegative integer \literalcode{n}. \\
+\literalcode{length v} & Number of elements. \\
+\literalcode{sub (v, i)} & Element at index \literalcode{i}. \\
+\literalcode{update (v, i, x)} & New vector with the existing element at \literalcode{i} replaced by \literalcode{x}. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Sparse vectors: \literalcode{StencilVector}}
+A stencil vector stores values at selected indices and uses a bitmap to
+record which slots are occupied. The \literalcode{HashMap} module uses these
+vectors for its sparse nodes. Slot indices range from zero to
+\literalcode{maskMax}, inclusive. The constant \literalcode{maskBits} gives the
+number of bits needed to address a slot, and \literalcode{maskMax} gives the
+largest slot index. Client code should use these exported constants when
+working with the slot range.
+\begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
+\toprule Operation & Contract \\\midrule\endhead
+\literalcode{empty}; \literalcode{singleton i x} & Empty vector; vector with one occupied slot. \\
+\literalcode{mem sv i} & Whether slot \literalcode{i} is occupied. \\
+\literalcode{get sv i} & Value in an occupied slot. The caller must establish membership first. \\
+\literalcode{getOrDefault sv i d} & Value in slot \literalcode{i}, or \literalcode{d} if it is empty. \\
+\literalcode{set sv i x} & New vector with \literalcode{x} in slot \literalcode{i}, replacing any previous value. \\
+\literalcode{unset sv i} & New vector with slot \literalcode{i} empty. \\
+\literalcode{null sv}; \literalcode{length sv} & Whether no slots are occupied; number of occupied slots. \\
+\literalcode{mask sv} & The occupancy bitmap, not the greatest occupied index. \\
+\literalcode{map f sv} & Map over stored values while preserving slot positions. \\
+\literalcode{fold f z sv} & Fold over stored values in slot order, calling \literalcode{f (value, accumulator)}. \\
+\literalcode{valid value} & Check the tuple shape, integer bitmap, list storage, and agreement between bitmap population and stored-value count. \\
+\bottomrule
+\end{longtable}
+The \literalcode{get} operation does not itself test whether a slot is occupied. On an empty
+slot it may select a value belonging to another slot rather than fail.
+The \literalcode{getOrDefault} operation handles an unoccupied slot explicitly.
+The representation check \literalcode{valid} concerns the stored vector; slot
+arguments supplied to later operations must still be in range.
+
+\subsection{Ordered maps: \literalcode{Map}}
+The \literalcode{Map} module stores associations between keys and values in
+key order. A map's constructor takes a curried predicate
+\literalcode{less key1 key2} that determines this order. The predicate must
+define a strict total ordering consistent with key equality: lookup tests
+\literalcode{=} for a matching key and uses \literalcode{less} to choose a tree
+branch. The tree is unbalanced, so insertion order affects its depth and
+can make it grow into a chain.
+\begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
+\toprule Operation & Contract \\\midrule\endhead
+\literalcode{empty less} & Empty map with the supplied ordering. \\
+\literalcode{singleton less key value} & Map with one association. \\
+\literalcode{fromList less pairs} & Build from pairs in list order; later occurrences of a key replace earlier values. \\
+\literalcode{insert m key value} & Add or replace the key's value. \\
+\literalcode{remove m key} & Remove the key if present. \\
+\literalcode{null m}; \literalcode{size m}; \literalcode{depth m} & Emptiness, association count, and representation depth. Empty-tree depth is zero. \\
+\literalcode{findOpt m key} & \literalcode{SOME value}, or \literalcode{NONE} when absent. \\
+\literalcode{find m key} & Value at the key; fails when absent. \\
+\literalcode{findOrDefault m key d} & Value at the key, or \literalcode{d}. \\
+\literalcode{mem m key} & Whether the key is present. \\
+\literalcode{minOpt m}; \literalcode{min m} & Least-key association as \literalcode{[(key, value)]} or \literalcode{[]}; the second form returns the pair and requires a nonempty map. \\
+\literalcode{extractMinOpt m} & Pair \literalcode{(entryList, rest)}, where \literalcode{entryList} is empty or contains the least-key association and \literalcode{rest} omits it. \\
+\literalcode{extractMin m} & Pair \literalcode{((key, value), rest)}; requires a nonempty map. \\
+\literalcode{foldl f z m}; \literalcode{foldr f z m} & Traverse in ascending or descending key order, calling \literalcode{f ((key, value), accumulator)}. \\
+\literalcode{map less f m} & Apply \literalcode{f (key, value)} to each association. The function must return a new key--value pair. Rebuild the map using \literalcode{less}; later entries in the source's ascending traversal replace earlier entries with equal output keys. \\
+\literalcode{filter p m} & Keep associations satisfying \literalcode{p (key, value)}. \\
+\literalcode{keys m}; \literalcode{values m} & Lists in ascending key order. \\
+\literalcode{toAscList m}; \literalcode{toDescList m} & Associations in ascending or descending key order. \\
+\literalcode{toList m} & Alias for \literalcode{toAscList m}. \\
+\bottomrule
+\end{longtable}
+Although their names share the suffix \literalcode{Opt}, the optional lookup
+and minimum operations use different result forms. The lookup
+\literalcode{findOpt} returns an \literalcode{Option} value. The minimum operations
+represent absence by an empty list and a present entry by a singleton list.
+
+\subsection{Ordered sets: \literalcode{Set}}
+The \literalcode{Set} module uses \literalcode{Map} with unit-valued associations, and therefore has
+the same ordering requirements and unbalanced-tree limitation.
+\begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
+\toprule Operation & Contract \\\midrule\endhead
+\literalcode{empty less}; \literalcode{singleton less x} & Empty set; singleton set. \\
+\literalcode{fromList less xs} & Set of the listed elements; duplicates collapse. \\
+\literalcode{insert s x}; \literalcode{remove s x} & Include or exclude \literalcode{x}. \\
+\literalcode{null s}; \literalcode{mem s x} & Emptiness; membership. \\
+\literalcode{size s}; \literalcode{depth s} & Element count; representation depth. \\
+\literalcode{minOpt s}; \literalcode{min s} & Least element as \literalcode{[x]} or \literalcode{[]}; the second form returns \literalcode{x} and requires a nonempty set. \\
+\literalcode{extractMinOpt s} & \literalcode{([], s)} when empty, or \literalcode{([x], rest)} for the least element. \\
+\literalcode{extractMin s} & \literalcode{(x, rest)}; requires a nonempty set. \\
+\literalcode{foldl f z s}; \literalcode{foldr f z s} & Ascending or descending traversal, calling \literalcode{f (element, accumulator)}. \\
+\literalcode{map less f s} & Transform elements and rebuild with the supplied ordering; equal results collapse. \\
+\literalcode{filter p s} & Retain elements satisfying \literalcode{p}. \\
+\literalcode{toAscList s}; \literalcode{toDescList s} & Elements in ascending or descending order. \\
+\literalcode{toList s} & Alias for \literalcode{toAscList s}. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Hash maps and sets: \literalcode{HashMap}, \literalcode{HashSet}}
+A hash map uses a hash function \literalcode{hash key} to choose where to
+store a key's association. Equal keys must have equal hashes, and hash
+results must use a consistent 32-bit integer representation. Internally,
+the map is a trie whose branches are selected by groups of hash bits.
+Branch selection uses 32-bit bitwise operations, while other checks compare
+the returned hash values directly. Unequal numeric results with the same
+32-bit representation are therefore not interchangeable. The
+\literalcode{Hash} module supplies hash functions for common key forms.
+
+Keys with equal hashes are stored together in lists. Traversal follows the
+trie's internal order, which need not agree with key order or insertion
+order. A program that needs either ordering must arrange the returned
+entries itself.
+\begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
+\toprule \literalcode{HashMap} operation & Contract \\\midrule\endhead
+\literalcode{empty hash}; \literalcode{singleton hash key value} & Empty map; one association. \\
+\literalcode{fromList hash pairs} & Insert the pairs in order; later equal keys replace earlier values. \\
+\literalcode{insert m key value}; \literalcode{remove m key} & Add or replace an association; remove it if present. \\
+\literalcode{null m}; \literalcode{size m}; \literalcode{mem m key} & Emptiness, association count, and membership. \\
+\literalcode{findOpt m key} & \literalcode{SOME value}, or \literalcode{NONE} when absent. \\
+\literalcode{find m key}; \literalcode{findOrDefault m key d} & Lookup that fails when absent; lookup with default \literalcode{d}. \\
+\literalcode{fold f z m} & Traverse associations, calling \literalcode{f ((key, value), accumulator)}. \\
+\literalcode{keys m}; \literalcode{values m}; \literalcode{toList m} & Lists of keys, values, or associations in the module's internal order. \\
+\bottomrule
+\end{longtable}
+The \literalcode{HashSet} module uses the same representation with unit-valued associations.
+\begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
+\toprule \literalcode{HashSet} operation & Contract \\\midrule\endhead
+\literalcode{empty hash}; \literalcode{singleton hash x} & Empty set; singleton set. \\
+\literalcode{fromList hash xs} & Set of the listed elements; duplicates collapse. \\
+\literalcode{insert s x}; \literalcode{remove s x} & Include or exclude \literalcode{x}. \\
+\literalcode{null s}; \literalcode{size s}; \literalcode{mem s x} & Emptiness, element count, and membership. \\
+\literalcode{fold f z s} & Traverse elements, calling \literalcode{f (element, accumulator)}. \\
+\literalcode{toList s}; \literalcode{elems s} & List of elements; the names are aliases. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Ropes: \literalcode{Rope}}
+\label{sec:lib-rope}
+The \literalcode{Rope} module represents text as a tree of string fragments. Indices and
+lengths count UTF-16 code units, not Unicode code points. A supplementary
+character occupies two positions; slicing between them can produce an
+unpaired surrogate. Lines and columns start at zero. Only newline
+\literalcode{\n} separates lines; carriage return remains ordinary text. The
+empty rope has one line, and a final newline introduces a final empty line.
+Offsets and lengths must be integers.
+\begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
+\toprule Operation & Contract \\\midrule\endhead
+\literalcode{empty}; \literalcode{fromString s}; \literalcode{text r} & Empty rope; construct from a string; flatten to a string. \\
+\literalcode{length r}; \literalcode{lineCount r} & Code-unit count; number of lines. \\
+\literalcode{concat (a, b)} & Concatenate two ropes. \\
+\literalcode{splitAt (r, i)} & Return two ropes as a pair: the text before offset \literalcode{i} and the text from \literalcode{i} onwards. Clamp \literalcode{i} to the rope. \\
+\literalcode{slice (r, i, j)} & String from \literalcode{i}, inclusive, to \literalcode{j}, exclusive. Clamp both bounds; reversed or empty ranges give \literalcode{""}. \\
+\literalcode{charAt (r, i)} & One-code-unit string at \literalcode{i}, or \literalcode{""} outside the rope. \\
+\literalcode{insert (r, i, s)} & Insert string \literalcode{s} at the clamped offset \literalcode{i}. \\
+\literalcode{delete (r, i, n)} & Delete up to \literalcode{n} code units from the clamped start \literalcode{i}; a nonpositive length changes nothing. \\
+\literalcode{offsetOfLine (r, line)} & Start offset of the clamped line. \\
+\literalcode{lineAt (r, line)} & Text of the clamped line, excluding its final newline. \\
+\literalcode{offsetToPosition (r, i)} & \literalcode{(line, column)} for the clamped offset. The offset after the final code unit denotes the last line's end. \\
+\literalcode{positionToOffset (r, line, col)} & Offset of the clamped line and column. A column beyond the line stops at that line's end. \\
+\literalcode{depth r} & Cached tree depth, for diagnostics. \\
+\literalcode{validate r} & \literalcode{""} when the representation invariants hold; otherwise a diagnostic string describing the first detected violation. \\
+\literalcode{leafSize}; \literalcode{depthLimit} & Current construction and depth parameters, exposed for diagnostics. Their values may change. \\
+\bottomrule
+\end{longtable}
+The module also exports the constructors \literalcode{RLEAF} and
+\literalcode{RNODE}. A program using these constructors directly must account
+for the rope's internal representation. The operation \literalcode{validate}
+can check the invariants of that representation, but it expects a rope
+and can fail on arbitrary Troupe values.

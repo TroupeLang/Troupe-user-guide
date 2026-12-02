@@ -1,0 +1,35 @@
+Builtin source audit, 2026-12-02
+
+Scope and count
+- compiler/src/BaseFunctions.hs contains 107 distinct names.
+- 106 names each have one actual field binding in a builtin mixin assembled by rt/src/UserRuntime.mts; all were checked against that composition.
+- $$authorityarg is the sole compiler-only name: CaseElimination.hs:34 introduces it and IR2Raw.hs:447 accesses the local authority argument. Its absence from UserRuntime is intentional, not a missing binding.
+- receive/rcv/rcvp and _servicetest dispatch to trp-rt/service.trp; runtimeMonitored.mts:530-546 loads that exported service table. These were checked as service bindings, not treated as missing native bodies.
+- Documentary split: 87 application names, 20 implementation/diagnostic/compiler/test names. Categories describe intended use, not API stability or a runtime visibility boundary.
+
+Confirmed defects (source-derived; no new execution)
+1. _setFailureRate
+   rt/src/builtins/debugutils.mts:29 reads arg.getTroupeType. rt/src/Lval.mts:40 provides troupeType, with no getTroupeType property. Therefore ordinary labeled arguments fall through to the invalid-argument error, including the numeric and tuple inputs the implementation intended to accept.
+   The intended assignments are debugutils.mts:32-40. Searching current rt/src shows failureRate and failureStartTime only declared in Thread.mts:335-336 and assigned by this hook: no execution path reads them to inject failures. Fixing the property spelling alone would not implement the advertised failure behavior.
+2. _getSystemProcess
+   rt/src/builtins/spawn.mts:12 passes arg.val to assertIsNode. Asserts.mts:261-270 expects a labeled value, reads x.tlev and x.val, and validates a node string there. An ordinary string argument therefore violates that calling convention.
+   spawn.mts:15 returns $t.mkVal(pid) directly. BaseFunction.mts:7-12 forwards the host implementation return, while the ordinary builtin return convention is runtime.ret (runtimeMonitored.mts:422) -> Thread.returnImmediateLValue (Thread.mts:811). This helper omits that continuation-return step.
+   Documentation describes intent and the defects, not a successful ordinary-call contract. The normal spawn builtin has a separate implementation.
+
+Other precise limitations documented, not mislabeled missing bindings
+- ladv exists (adv.mts:97), checks the outer value label rather than dlev, and omits assertIsLevel on its first tuple component. No claim that it checks deep aggregate dependencies.
+- cert and mkSecret are implemented in the same assembled mixin. cert uses BL join dlev <= ROOT and LocalOnly; mkSecret shallowly sets both outer labels to TOP.
+- debugValue exists and supports optional (value, depth), with an inherent ambiguity for numeric-second pairs. Its switch has no BIGINT case, so those values render the unknown-type placeholder.
+- consumeWithAuthority uses privFlowsTo directly (receive.mts:203), while receive-region certification uses okToDowngrade with isNmifcMode (Thread.mts:1082-1084 in the audited source). The appendix explicitly distinguishes these; it does not claim nonmalleability equivalence.
+- Mailbox hooks check typeof-number indices, not nonnegative integers. MailboxProcessor.findFrom compares an integer position counter to that number. Invalid numeric indices can wait indefinitely. Documented as a precondition/validation limitation.
+- _debug omits security labels. debugMbox prints payload text without its labels and displays the presence label separately; diagnostic outputs bypass ordinary standard-I/O channel checks.
+
+Files produced
+- editorial/builtin-inventory.tsv
+- chapters/builtins-internal.tex
+
+The appendix preserves the original process-debugging-name explanation and description block from reference.tex. It includes a final generated-code-interfaces subsection distinguishing raw JavaScript helpers from the 107 compiler-recognized Troupe names, and locating UserRuntimeZero.mts, Stack2JS.hs and IR2Raw.hs.
+
+No compiler/runtime edits, fixture changes, new tests, harness, builds, or rendering performed for this task. Parent owns PDF integration and visual validation.
+
+Final document-source validation: all 107 TSV manual locations resolve to labels in their named chapter: 31 builtins-values, 56 builtins-stateful, 20 builtins-internal. No compiler-recognized name is omitted or duplicated in the inventory.

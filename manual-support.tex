@@ -1,0 +1,85 @@
+% Content support; presentation remains in the original main/prelude/defs.
+\newcolumntype{P}[1]{p{#1}}
+\newcolumntype{Y}{X}
+% String spaces remain ordinary spaces, as requested.
+\lstset{showstringspaces=false}
+% Imported comments retain their source characters without requiring Unicode TeX.
+\lstset{literate={—}{{\textemdash}}1
+ {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1
+ {₁}{{$_1$}}1 {₂}{{$_2$}}1
+ {⊛}{{$\circledast$}}1 {∧}{{$\land$}}1}
+% Keep source characters literal, with line breaks at natural punctuation.
+\newcommand{\literalDoubleDash}{{-}{-}}
+\ExplSyntaxOn
+\cs_generate_variant:Nn \tl_replace_all:Nnn { Nxx }
+\NewDocumentCommand{\literalcode}{m}{
+ \group_begin:
+ \tl_set:Nx \l_tmpa_tl { \tl_to_str:n {#1} }
+ \tl_replace_all:Nxx \l_tmpa_tl { \c_hash_str \c_hash_str } { \c_hash_str }
+ \tl_replace_all:Nnn \l_tmpa_tl { -- } { \literalDoubleDash }
+ \tl_replace_all:Nnn \l_tmpa_tl { - } { -\allowbreak }
+ \tl_replace_all:Nnn \l_tmpa_tl { / } { /\allowbreak }
+ \tl_replace_all:Nnn \l_tmpa_tl { . } { .\allowbreak }
+ \tl_replace_all:Nnn \l_tmpa_tl { ; } { ;\allowbreak }
+ \tl_replace_all:Nnn \l_tmpa_tl { , } { ,\allowbreak }
+ \tl_replace_all:Nnn \l_tmpa_tl { > } { {>} }
+ \tl_replace_all:Nnn \l_tmpa_tl { < } { {<} }
+ \tl_replace_all:Nnn \l_tmpa_tl { ` } { {\fontencoding{TS1}\selectfont\char96} }
+ \tl_replace_all:Nnn \l_tmpa_tl { ' } { \textquotesingle }
+ \textcode{\tl_use:N \l_tmpa_tl}
+ \group_end:
+}
+\ExplSyntaxOff
+\newcommand{\dc}[2]{\langle #1\,;\,#2\rangle}
+\newcommand{\flows}{\sqsubseteq}
+\newcommand{\join}{\sqcup}
+\newcommand{\meet}{\sqcap}
+\newcommand{\pc}{\mathit{pc}}
+\newcommand{\bl}{\mathit{bl}}
+\newwrite\listingsourceindex
+\immediate\openout\listingsourceindex=build/listing-sources.tex
+\newwrite\listingmanifest
+\immediate\openout\listingmanifest=build/listings.txt
+\AtEndDocument{\immediate\closeout\listingmanifest}
+% Keep a compact excerpt, caption, and source together. The outer box
+% fills the line; preserve the original parfill setting inside the listing.
+\newskip\guideOriginalParfill
+\guideOriginalParfill=\parfillskip
+\newenvironment{guidelisting}{%
+ \par\begingroup\parfillskip=0pt\noindent
+ \begin{minipage}{\linewidth}\parfillskip=\guideOriginalParfill
+}{%
+ \end{minipage}\par\endgroup
+}
+\newcommand{\guideexample}[3][]{%
+ \immediate\write\listingmanifest{\detokenize{#2}}%
+ \begin{guidelisting}%
+ \edef\guidelistinglabel{lst:guide-\number\numexpr\value{lstlisting}+1\relax}%
+ \lstinputlisting[mathescape=false,label=\guidelistinglabel,caption={#3},#1]{\TroupeRoot/#2}%
+ \immediate\write\listingsourceindex{\string\guidesourceentry{\thelstlisting}{\detokenize{#2}}{}}%
+ \end{guidelisting}}
+
+% A module is checked by compiling and running its existing consumer fixture.
+\newcommand{\guidemoduleexample}[4][]{%
+ \immediate\write\listingmanifest{\detokenize{#3}}%
+ \begin{guidelisting}%
+ \edef\guidelistinglabel{lst:guide-\number\numexpr\value{lstlisting}+1\relax}%
+ \lstinputlisting[mathescape=false,label=\guidelistinglabel,caption={#4},#1]{\TroupeRoot/#2}%
+ \immediate\write\listingsourceindex{\string\guidesourceentry{\thelstlisting}{\detokenize{#2}}{\detokenize{#3}}}%
+ \end{guidelisting}}
+
+\pdfstringdefDisableCommands{\def\literalcode#1{#1}}
+
+% Source provenance is collected here rather than printed below every example.
+\newcommand{\guidesourceentry}[3]{%
+ \hyperref[lst:guide-#1]{#1} & \nolinkurl{#2}%
+ \if\relax\detokenize{#3}\relax\else
+ \newline Test: \nolinkurl{#3}%
+ \fi\\}
+\newcommand{\guidesourceindex}{%
+ \immediate\closeout\listingsourceindex
+ \begin{longtable}{l p{.85\linewidth}}
+ \toprule Listing & Source file \\\midrule\endhead
+ \bottomrule\endlastfoot
+ \input{build/listing-sources.tex}
+ \end{longtable}}

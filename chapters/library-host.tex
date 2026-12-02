@@ -1,0 +1,199 @@
+\section{Files, terminals, and relay services}
+\label{sec:library-host}
+The modules in this section provide access to files, terminal input, and
+network relay services. Each module declares the native services it uses,
+so importing it also satisfies those requirements for the program.
+
+Operations returning \literalcode{Outcome} report success with \literalcode{OK}
+and service errors with \literalcode{ERR}. These wrappers convert the tagged
+records returned by native primitives to the library constructors. A direct
+call to a native primitive returns the original record instead. In either
+case, authority and information-flow checks remain runtime checks and can
+stop the operation without producing an error outcome.
+
+\subsection{SimpleFileIO}
+Each operation takes root authority and resolves paths within the
+configured \literalcode{--io-root}. An error outcome carries \literalcode{{reason, path}},
+where \literalcode{path} is the supplied path. Text operations use UTF-8; byte
+operations use a string with one code unit per byte. Without an explicit
+I/O root, the host creates a temporary directory for the invocation.
+
+The current file service uses a provisional security policy. It requires
+root authority for access and labels host results ROOT. Its writes lack
+the channel-flow checks of standard I/O, and its operations lack the
+normal-state checks of terminal and relay services. File access therefore
+does not enforce the same policy as access through monitored standard I/O.
+\begin{description}
+\item[\literalcode{readFile (auth, path)}.] Return \literalcode{OK text}; invalid UTF-8
+is an error outcome, not silently replaced characters.
+\item[\literalcode{writeFile (auth, path, text)}.] Write UTF-8 text, returning
+\literalcode{OK ()} on success.
+\item[\literalcode{readFileBytes (auth, path)}.]
+Read the bytes without text decoding.
+\item[\literalcode{writeFileBytes (auth, path, bytes)}.]
+Write a byte string; a code unit above 255 is a calling error, not an
+ordinary file-error outcome.
+\item[\literalcode{appendFile (auth, path, text)}.]
+Append UTF-8 text, creating a missing file. There is no byte-append wrapper.
+\item[\literalcode{fileExists (auth, path)}.]
+Return \literalcode{OK true} or \literalcode{OK false}; an inaccessible or out-of-root
+path is reported as absent. This does not bypass argument or authority
+checks.
+\item[\literalcode{readDir (auth, path)}.]
+List directory entries as records with \literalcode{name} and \literalcode{kind}.
+The kind is \literalcode{"file"}, \literalcode{"dir"}, or \literalcode{"other"}.
+Entry order is unspecified.
+\item[\literalcode{makeDir (auth, path)}.]
+Create the directory and missing parents; an existing directory succeeds.
+\item[\literalcode{fileStat (auth, path)}.]
+Return \literalcode{{kind, size, mtime}}, with modification time in epoch
+milliseconds. A symbolic link has kind \literalcode{"other"}.
+\item[\literalcode{removeFile (auth, path)}.]
+Delete a file; a missing file or directory yields an error outcome.
+\end{description}
+
+\subsection{Tty}
+The \literalcode{Tty} module queries terminal properties and delivers input
+as mailbox events. A program subscribes a local thread to standard input,
+then receives events in that thread. The library's handlers translate the
+incoming messages into three syntactic variants:
+\begin{itemize}
+\item The variant \literalcode{TTY_DATA bytes} carries input data.
+\item The variant \literalcode{TTY_RESIZE {cols, rows}} reports terminal dimensions.
+\item The variant \literalcode{TTY_EOF} reports the end of input.
+\end{itemize}
+Data events carry chunks of bytes. A chunk can contain part of a character
+or several characters, so the application must decode the bytes and
+interpret key sequences as needed.
+
+The operations \literalcode{isTty} and \literalcode{level} accept standard input,
+output, or error; the operation \literalcode{size} accepts standard output
+or error. Raw mode and subscription operations require standard input.
+A wrong descriptor is a runtime error,
+not an error outcome. Raw mode and subscription changes check PC, blocking
+dependencies, and operands against the channel policy.
+\begin{description}
+\item[\literalcode{isTty fd}.] Return whether the descriptor is a terminal,
+with the result at the join of PC and the channel label.
+\item[\literalcode{level fd}.] Obtain the channel label as configuration
+information, at the caller's PC.
+\item[\literalcode{size fd}.] Return \literalcode{OK {cols, rows}}, or
+\literalcode{ERR {reason}} when the descriptor is not a terminal or its dimensions are unavailable.
+\item[\literalcode{rawMode (fd, on)}.] Enable or disable raw input mode,
+returning an outcome. Entering raw mode closes the existing line reader;
+a later line read recreates it.
+\item[\literalcode{subscribe (fd, pid)}, \literalcode{unsubscribe fd}.]
+Start delivery to a local thread, replacing a previous subscriber, or
+stop delivery. Unsubscription is idempotent. Pipes can also supply data
+and end-of-file events.
+\item[\literalcode{handlers}.] Provide a list of handlers that translate runtime event
+messages into the exported variant forms.
+\item[\literalcode{listen (fd, auth)}.]
+Open a receive region from flow bottom to the channel label and return
+\literalcode{(ok, cap)}. Insufficient authority still opens an uncertified region;
+the result \literalcode{ok = false} indicates that the opened region is uncertified.
+\item[\literalcode{unlisten cap}.]
+Attempt the checked close. Certification, occurrence, and nesting rules
+are the core-language rules of Section~\ref{sec:mailboxes}.
+\item[\literalcode{nextEvent lev}.]
+Receive one event over the interval from flow bottom to \literalcode{lev}.
+\item[\literalcode{nextEventWith (lev, extra)}.]
+Use the same interval, with the terminal handlers followed by \literalcode{extra}.
+\item[\literalcode{nextEventAtLevel (auth, lev, target)}.]
+Receive an event, downgrade its discriminator and relevant payload fields,
+rebuild the event, and finally call \literalcode{blockdown auth}. Each downgrade
+and the final blocking-label change must pass its own checks. The final
+blocking target is the current PC, not necessarily \literalcode{target}.
+\end{description}
+Event presence and payload carry the channel policy, so an ordinary point
+receive selects them only when its PC agrees with that policy. The ranged
+helpers require the caller to open an appropriate region first. To stop
+delivery and leave the region, the caller must unsubscribe and close the
+region separately; the library supplies no automatic cleanup around the
+loop.
+
+\subsection{P2PRelayClient}
+The \literalcode{P2PRelayClient} module requests and maintains a node's
+reservations on a relay. A reservation has an expiry time and can be
+refreshed; the notification interface reports successful reservations,
+lost reservations, and failed attempts to dial through the relay.
+All operations require root authority. Failures are reported with the
+variants \literalcode{PERMISSION_DENIED}, \literalcode{TIMEOUT}, \literalcode{DIAL},
+\literalcode{NO_NETWORK}, and \literalcode{FAILED message}.
+\begin{description}
+\item[\literalcode{reserve (auth, relayAddr)}.]
+Request a reservation from a relay multiaddress, returning
+\literalcode{OK {relay, expiresAt}} or an error outcome. Expiry is in epoch
+milliseconds. A held reservation that is not due for refresh can be reused.
+The observable request requires PC, blocking dependencies, and arguments to flow to bottom.
+\item[\literalcode{relayEvents (auth, pid)}.]
+Set the local recipient of relay notifications, replacing the previous
+recipient. Notifications include these tuples:
+\begin{itemize}
+\item \literalcode{("relayReservation", relay, expiresAt)}
+\item \literalcode{("relayReservationLost", relay)}
+\item \literalcode{("relayDialFailed", peer, relay, status)}
+\end{itemize}
+\item[\literalcode{keepReserved (auth, relayAddr, onRefused)}.]
+Reserve a slot. If refused, invoke the callback \literalcode{onRefused ()}
+and retry once. Return the final reservation outcome.
+\item[\literalcode{watch (auth, relayAddr, onRefused)}.]
+Use the calling thread as the notification recipient and maintain a
+reservation. Retry transient failures after a delay; terminate with an
+error outcome on refusal after the admission callback, or unavailable
+networking. The loop consumes the relay notification forms, including
+notifications for other relays that it discards.
+\end{description}
+The \literalcode{watch} operation occupies its calling thread while it maintains
+the reservation. A caller that must continue other work should run it in
+a separate thread. The refusal callback runs application code; admission
+still depends on the relay's decision.
+
+\subsection{P2PRelayControl}
+The \literalcode{P2PRelayControl} module controls the relay service on a node
+started with \literalcode{--start-relay}. It sets resource limits, manages
+reservations, and chooses the thread that answers admission questions.
+Its host-service wrappers require root authority and return
+\literalcode{ERR NOT_RELAY} when no relay service is present.
+\begin{description}
+\item[\literalcode{connectionGater (auth, pid)}.]
+Set the local thread that answers admission questions. A message
+\literalcode{(name, arg, reply)} asks about a reservation or relayed connection;
+\literalcode{reply true} denies and \literalcode{reply false} admits. The first reply
+counts, and its Boolean must flow to bottom. With no live recipient, the
+service denies the question.
+\item[\literalcode{setLimits (auth, limits)}.]
+Four fields control the limits.
+
+The field \literalcode{reservationTtl} sets the reservation lifetime, and the
+field \literalcode{maxReservations} sets the count. For circuits, the fields
+\literalcode{defaultDurationLimit} and \literalcode{defaultDataLimit} set the duration and
+data limit, respectively.
+Times are in milliseconds; the data limit is in bytes.
+New reservations use the
+current limits; refreshes retain their original duration and data limits.
+The fields must be safe integer numbers: reservation count may be zero;
+the other limits must be positive. Invalid fields cause runtime errors.
+\item[\literalcode{removeReservation (auth, peer, endCircuits)}.]
+Remove the peer's reservation; optionally end its open circuits. An absent
+reservation is not an error.
+\item[\literalcode{reservations auth}.]
+List records \literalcode{{peer, expiresAt, durationLimit, dataLimit}}.
+\item[\literalcode{receiveToken auth}.]
+Receive a token message over the DC interval from bottom to null integrity,
+close the region, endorse the token and the PID carried in the message to bottom, and lower
+blocking dependencies. This is an application-specific, checked
+endorsement policy, not an ordinary receive primitive.
+\item[\literalcode{admissionProcess (auth, gater, secret)}.]
+Call \literalcode{receiveToken} in a loop and compare each token with
+\literalcode{secret}. On equality, notify the gater using
+\literalcode{("admit", node pid)}. Reply to that PID with
+\literalcode{"admitted"} or \literalcode{"refused"}.
+The helper does not authenticate the supplied PID as the transport sender.
+Its token comparison and observable replies require bottom-labeled data.
+\end{description}
+Changing limits and removing reservations are externally visible actions;
+their PC, blocking dependencies, and arguments must flow to bottom. The
+token helpers implement the particular DC admission policy described
+above. Applications using them must account for both the endorsement they
+perform and the unauthenticated PID supplied with the token.

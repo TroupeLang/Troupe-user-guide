@@ -2,6 +2,7 @@
 \usepackage[margin=3cm]{geometry}
 \geometry{a4paper}
 
+\input{build/config.tex}
 \usepackage{times}
 %\usepackage{inconsolata}
 \usepackage{zlmtt}
@@ -29,17 +30,23 @@
 % \usepackage{coffee4}
 
 \usepackage{subcaption}
+% Support for new mathematical explanations and multipage reference tables.
+\usepackage{longtable,booktabs}
 
 \input{prelude.tex}
 \input{defs.tex}
+\input{manual-support.tex}
 
 
-\title{\sf \troupelang\ programming language user guide\footnote{Please send your comments and requests for clarifications to \url{aslan@cs.au.dk}}} 
+\newcommand{\guideversion}{2 (Beta)}
+\newcommand{\guideedition}{December 3, 2026}
+
+\title{\sf \troupelang\ \guideversion\ programming language user guide\footnote{Please send your comments and requests for clarifications to \url{aslan@cs.au.dk}}}
 
 %\author{}
 % \author{\sf Aslan Askarov \\ \small aslan@cs.au.dk}
 
-\date{March 26, 2020}  % Activate to display a given date or no date
+\date{Manual edition: \guideedition}
 
 \begin{document}
 \maketitle

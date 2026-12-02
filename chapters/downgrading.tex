@@ -1,0 +1,248 @@
+\section{Authority and downgrading}
+\label{sec:downgrading}
+To relax the constraints imposed by the information flow control, Troupe offers 
+a mechanism for \emph{declassification}.
+Endorsement similarly permits a stronger integrity claim. Each operation
+requires authority, and the nonmalleability checks impose additional conditions.
+
+\subsection{Authority}
+In Troupe, declassifying information requires a capability to declassify,
+known as the \emph{declassification authority}.
+
+Authorities in Troupe are capabilities, which means that they cannot be 
+created out of thin air. At the start of a main-mode Troupe program, the top-level authority is 
+ bound to variable \textcode{authority}. This authority can be used freely by the program.
+Note, however, that the authority is not implicitly available to code that is imported 
+from the libraries or to code that is received over the network (cf. Section~\ref{sec:network}).
+Code can pass a capability to another function or capture it in a closure.
+Imported or mobile code can therefore use authority explicitly supplied
+in this way; it does not acquire the receiving host's top-level authority.
+
+Authority can be attenuated using the \code{attenuate} primitive.
+The call \literalcode{attenuate (auth, R)} derives a restricted authority from
+one already held. Here \literalcode{auth} is the capability being restricted,
+and \literalcode{R} is a label describing the requested authority. The
+request succeeds only if the held capability can act for that description.
+In DC, a held authority $A=\dc{S_A}{I_A}$ acts for
+$R=\dc{S_R}{I_R}$ when both $S_A\Rightarrow S_R$ and
+$I_A\Rightarrow I_R$. These implications compare authority in both
+components. A request beyond the held authority returns null authority.
+Possession of the label \literalcode{R} alone grants no authority.
+
+The operation \literalcode{coalesce (a, b)} combines held authorities. For DC it conjoins both
+components, allowing the result to act for each input authority. This differs
+from joining data dependencies, which disjoins integrity.
+The following example derives Alice's and Bob's capabilities and combines
+them. The remainder of the program adds Charlie's authority in the same way.
+\guideexample[firstline=4,lastline=12,firstnumber=4]{tests/rt/pos/ifc/coalesce01.trp}{The combined capability acts for both input authorities (excerpt).}
+The first two declarations derive separate capabilities from root
+authority. The call to \literalcode{coalesce} then constructs
+\literalcode{combined} from those capabilities; neither principal's name
+is sufficient by itself. The resulting authority has
+\literalcode{alice & bob} in both of its DC components.
+
+\subsection{Value declassification and endorsement}
+Troupe provides an explicit declassification command \code{declassify} that takes three arguments: 
+the expression to declassify, the authority, and the target label.
+The following table distinguishes this operation from endorsement and a
+combined downgrade.
+\begin{center}
+\begin{tabularx}{\linewidth}{l Y}
+\toprule
+Operation & Purpose \\
+\midrule
+\literalcode{declassify (v, auth, target)} & Change confidentiality; preserve integrity. \\
+\literalcode{endorse (v, auth, target)} & Change integrity; preserve confidentiality. \\
+\literalcode{downgrade (v, auth, target)} & Change both coordinates under the corresponding checks. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Each single-dimension operation requires semantic agreement between the
+source and target in the other dimension. In particular, the operation
+\literalcode{declassify} preserves integrity even when supplied with root
+authority. The proposed target is checked against this requirement, and
+the result additionally retains the occurrence dependencies described below.
+
+The runtime checks whether the supplied authority permits the proposed
+change. Write the source and target labels as
+$\dc{S_{\rm from}}{I_{\rm from}}$ and
+$\dc{S_{\rm to}}{I_{\rm to}}$, and the authority as $\dc{S_A}{I_A}$.
+The DC privilege test is:
+\[
+ (S_{\rm to}\land S_A\Rightarrow S_{\rm from})
+ \quad\land\quad
+ (I_{\rm from}\land I_A\Rightarrow I_{\rm to}).
+\]
+The first conjunct requires the target confidentiality together with the
+authority to imply the source confidentiality. The second requires the
+source integrity together with the authority to imply the target
+integrity. These checks distinguish permission to release from permission
+to strengthen integrity. The nonmalleability conditions below impose
+additional requirements on either operation.
+
+When authority for declassification is not sufficient, Troupe returns an error message.
+The next program has sufficient authority to declassify its value, but
+retains a separate blocking dependency.
+\guideexample{tests/rt/pos/ifc/declassify_with_block01.trp}{Value declassification leaves a separate progress dependency.}
+The declaration of \literalcode{x} assigns Alice's label to the Boolean.
+Testing that Boolean in the next declaration introduces a blocking
+dependency on Alice, even though both branches return unit. The
+\literalcode{declassify} call then removes Alice's confidentiality
+restriction from the value while preserving its Alice integrity
+component. It binds that result to \literalcode{z}; it does not remove
+the thread's blocking dependency. The program returns unit, so this control state is
+not displayed in its result. Part~\ref{part:library} describes library
+helpers that combine value and progress downgrading.
+
+\subsection{Operand labels}
+\label{sec:operand-labels}
+The authority and target are themselves labeled values. Their selection
+may depend on protected data, so value downgrading uses an effective
+control label that includes the ambient program counter and the labels on
+both operands. A secret or insufficient-integrity choice of capability or
+destination is consequently part of the downgrade's control dependency.
+
+Suppose a program chooses its target label by testing an Alice-secret
+condition. Even if the requested target is public, obtaining the result
+of that choice can reveal information about Alice. The result of the
+downgrade must therefore retain the dependency on the choice. This lower
+bound on its label is called the \emph{occurrence floor}; it includes the
+effective control context and the operand labels. Consequently, a
+successful result can have a higher label than the requested target.
+The runtime also raises the blocking label before deciding whether the
+downgrade succeeds, since either outcome can reveal operand information.
+
+For aggregates, downgrading the outer label preserves the labels on captured
+and nested values. Library operations that traverse containers provide
+separate contracts, described in Part~\ref{part:library}.
+
+\subsection{Progress downgrading}
+\label{sec:progress}
+The earlier value-declassification example leaves a blocking dependency
+after releasing its value. To change that dependency, a program must
+request a separate downgrade of the blocking label.
+The operation \literalcode{blockdecl auth} lowers the confidentiality part of the blocking
+label towards the current program counter. The operation
+\literalcode{blockendorse auth} changes integrity, and the operation
+\literalcode{blockdown auth} changes both dimensions. An explicit
+target can be supplied using the corresponding form:
+\begin{itemize}
+\item The operation \literalcode{blockdeclto (auth, target)} changes confidentiality.
+\item The operation \literalcode{blockendorseto (auth, target)} changes integrity.
+\item The operation \literalcode{blockdownto (auth, target)} changes both dimensions.
+\end{itemize}
+The plain forms use the whole current PC as their target, so the coordinate
+that a single-dimension operation preserves must already agree. An explicit
+target can preserve that coordinate while changing the other. The target
+must still accommodate the current control context; authority
+does not authorize executing an observable low action inside a high branch.
+
+The following example uses a capability \literalcode{a_} holding Alice's
+authority and a label \literalcode{target} bound to
+\literalcode{`<bob;#root-integrity>`}. Its preceding code branches on a
+condition classified with both Alice's and Bob's confidentiality
+requirements, retaining strongest integrity. After that
+branch, the following code inspects and lowers the blocking label.
+\guideexample[firstline=4,lastline=7,firstnumber=4]{tests/rt/pos/ifc/pini_full_ok.trp}{The progress downgrade removes Alice's restriction and retains Bob's (excerpt).}
+The first diagnostic sees the dependency on both Alice and Bob left by
+the branch. The call to \literalcode{blockdownto} uses Alice's authority
+to remove her confidentiality restriction. The second diagnostic still
+shows Bob's restriction: the target retains it, and the supplied
+capability does not authorize its removal.
+
+The treatment of the blocking and termination labels is often restrictive in practice. To relax this, 
+Troupe provides declassification of the blocking label. This is done using 
+a variant of the \code{let} declaration that is called \code{let\ pini}. 
+This statement requires the authority argument to declassify the blocking label 
+after the sequence of the declarations (i.e., just before the \code{in} block).
+The scope records the entry blocking label and attempts to restore it at
+this point, subject to the downgrade checks. The values bound by the
+declarations retain their own labels.
+
+\guideexample{tests/rt/pos/ifc/pini01.trp}{The scoped progress downgrade leaves the final constant public.}
+Observe that in the above program, the level of the final value \code{z}
+is not tainted by the blocking label of the high conditional.
+The call to \literalcode{debugpc} occurs within the chosen branch, before
+the scope closes. The program returns the bottom-labeled constant 532.
+
+For an expression scope, the form \literalcode{pini auth in expression end}
+restores the entry blocking label after normal completion of the expression.
+The declaration form closes at \literalcode{in}, before evaluating the result
+expression. This distinction matters when a release should cover
+initialization but not the following operation.
+
+A \literalcode{pini} scope authorizes a change in the treatment of progress.
+Values retain their labels. The computation can still fail, block, or
+diverge; the scope imposes no time bound.
+
+\subsection{Type-label downgrading}
+The operations \literalcode{declassifyType}, \literalcode{endorseType}, and
+\literalcode{downgradeType} have
+the same three-argument shape, but operate on the type label. They retain
+the payload's restrictions. This is relevant when learning a value's shape
+or entering a control-flow branch should be authorized without disclosing
+all of its contents.
+\guideexample{tests/rt/pos/ifc/declassifyType.trp}{The type downgrade preserves the data label.}
+The conditional first creates a value whose type and contents both
+depend on Alice. The call to \literalcode{declassifyType} makes the type
+label public, but the contents of \literalcode{x'} remain Alice-confidential.
+The returned pair contains both the original and the type-declassified
+value. Here, \literalcode{blockdown} acts separately on the thread's blocking
+label. A successful type downgrade does not automatically remove the
+thread's progress dependency.
+
+\subsection{Nonmalleability}
+\label{sec:nmifc}
+Authority answers whether a program holds a capability for a change of
+policy. A further question is whether untrusted or secret information
+controls its use of that capability. Nonmalleable information-flow checks
+constrain downgrades according to those dependencies, in addition to the
+authority requirements. They are enabled by default in the Node
+runtime. The experimental option \literalcode{--no-nmifc} disables these
+additional checks, so executions using it lack their enforcement.
+
+\paragraph{Robust declassification.}
+A release must not be controlled by influence that lacks the integrity
+required for that release. A root capability may authorize the change of
+label while the origin of the data or the control decision makes the
+release inadmissible. The next example is rejected: Bob's influence decides
+whether to downgrade Alice's data.
+\guideexample[firstline=7,firstnumber=7]{tests/rt/neg/ifc/nmifc/robust-uncorrupt-label.trp}{The monitor rejects Bob's influence on the release of Alice's data.}
+
+The runtime checks the source of the released data and the control
+context in which release is attempted. With the source, target, and
+authority notation above, and $\dc{S_{\pc}}{I_{\pc}}$ for the effective
+control label, its DC condition is:
+\[
+ (S_A\lor I_{\rm from}\lor I_{\pc})\land S_{\rm to}
+ \quad\Rightarrow\quad S_{\rm from}.
+\]
+In the example, the branch contributes Bob's integrity to $I_{\pc}$,
+while the source confidentiality requires Alice. Removing Alice's
+restriction at that point fails the condition, despite the root capability.
+The target confidentiality $S_{\rm to}$ also participates in the check,
+so the result depends on the particular release being requested.
+A label with $I\not\Rightarrow S$ is called corrupt;
+whether a no-op or partial downgrade from it is admitted still depends on
+the target and the other terms of the condition.
+
+\paragraph{Transparent endorsement.}
+Endorsement must not allow protected information to determine a stronger
+integrity claim on behalf of an influence that cannot observe that
+information. The implemented condition is:
+\[
+ (I_{\rm from}\Rightarrow I_{\rm to})
+ \quad\lor\quad
+ (I_{\rm from}\Rightarrow S_{\rm from}\land S_{\pc}).
+\]
+The first alternative admits changes that do not strengthen the integrity
+claim. The second requires the relevant influence to satisfy the
+confidentiality condition of both the data and the control context. \guideexample[firstline=6,firstnumber=6]{tests/rt/neg/ifc/nmifc/endorse-joint-integrity-transparency.trp}{The monitor rejects endorsement of the secret-dependent comparison.}
+Here the value \literalcode{u} may be influenced according to \literalcode{alice|bob}, while the
+comparison also depends on Bob's secret. Alice's endorsement authority
+satisfies the authority requirement, but the comparison fails transparency.
+
+These conditions describe the current runtime's downgrade guards and are
+covered by implementation tests. A proof of nonmalleability for the full
+distributed language remains outside that result.
+

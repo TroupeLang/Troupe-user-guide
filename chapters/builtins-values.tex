@@ -1,0 +1,369 @@
+\subsection{Numbers and big integers}
+\label{sec:builtins-numbers}
+The numeric primitives operate on ordinary numbers or on big integers.
+These are distinct runtime types: a big-integer operation requires big
+integers even when the corresponding numbers would have integral values.
+The \literalcode{Number} and \literalcode{BigInt} modules provide related
+library interfaces, described in Section~\ref{sec:library-values}.
+
+The entries below describe value and type labels separately where they
+differ. Argument checks also affect the blocking label: checking a number,
+string, or big integer joins its type label into the blocking label;
+checking a tuple, list, or record joins its outer value label. A failed
+check causes a runtime error, with the guard and sandbox behavior described
+in Sections~\ref{sec:guard} and~\ref{sec:sandbox}. These primitives take no
+authority argument; their individual entries state how labels propagate.
+
+\subsubsection{\code{floor}, \code{sqrt}}
+\begin{description}
+\item[Description] Round a number down to an integer, or take its square root.
+\item[Arguments] One ordinary number \literalcode{x}.
+\item[Returns] The greatest integer no greater than \literalcode{x}, or its
+square root, respectively. A negative argument to \literalcode{sqrt} produces
+NaN. Both operations preserve the argument's value and type labels.
+\item[Failure behavior] An argument of another type causes a runtime error.
+NaN and infinities are accepted as numbers and follow the host's numeric
+operations; they are not reported as argument errors.
+\end{description}
+
+\begin{samepage}
+\subsubsection{\code{random}}
+\label{sec:builtin-random}
+\begin{description}
+    \item [Description] Generates a random number between 0 (inclusive) and 1 (exclusive).
+    \item [Arguments] Unit.
+    \item [Returns] Number.
+    \item [Example usage] \code{random()}
+\end{description}
+
+The primitive creates the result with both labels at flow bottom. A non-unit
+argument causes a runtime error; checking the unit argument joins its type
+label into the blocking label.
+\end{samepage}
+
+\subsubsection{\code{bigAdd}, \code{bigSub}, \code{bigMul}}
+\begin{description}
+\item[Description] Add, subtract, or multiply big integers.
+\item[Arguments] One tuple \literalcode{(a, b)} containing two big integers.
+\item[Returns] A big integer containing their sum, the result of subtracting
+\literalcode{b} from \literalcode{a}, or their product, respectively. Its value
+and type labels both join the tuple's outer label, both component value
+labels, and the current PC.
+\item[Failure behavior] A wrong tuple shape or a component of another type
+causes a runtime error. Ordinary numbers are not converted implicitly.
+\end{description}
+
+\subsubsection{\code{bigDiv}, \code{bigMod}}
+\begin{description}
+\item[Description] Divide big integers or obtain the remainder of division.
+\item[Arguments] One tuple \literalcode{(a, b)} of big integers, where
+\literalcode{a} is the dividend and \literalcode{b} is the divisor.
+\item[Returns] The quotient truncated towards zero, or its remainder,
+respectively. A nonzero remainder has the sign of the dividend. Both results
+are big integers, with value and type labels joining the tuple's outer
+label, both component value labels, and the current PC.
+\item[Failure behavior] A zero divisor causes a runtime error, as do an
+incorrect tuple shape or non-big-integer components.
+\end{description}
+
+\subsubsection{\code{bigNeg}, \code{bigCmp}}
+\begin{description}
+\item[Description] Negate a big integer, or compare two big integers.
+\item[Arguments] The argument of \literalcode{bigNeg} is one big integer.
+The argument of \literalcode{bigCmp} is one tuple \literalcode{(a, b)} of big
+integers.
+\item[Returns] The negation is a big integer. The comparison returns the
+ordinary number $-1$ when \literalcode{a} is less than \literalcode{b}, $0$ when
+they are equal, or $1$ when \literalcode{a} is greater. The negation's value
+and type labels join the argument's value label with PC. The comparison's
+value and type labels join PC, the tuple's outer label, and both component
+value labels.
+\item[Failure behavior] An incorrect argument type or tuple shape causes
+a runtime error.
+\end{description}
+
+\subsubsection{\code{bigFromInt}, \code{bigToInt}}
+\begin{description}
+\item[Description] Convert between ordinary numbers and big integers.
+\item[Arguments] The argument of \literalcode{bigFromInt} is an ordinary
+integer in the safe-integer range, from $-(2^{53}-1)$ to $2^{53}-1$.
+The argument of \literalcode{bigToInt} is a big integer.
+\item[Returns] The call to \literalcode{bigFromInt} returns a big integer.
+The conversion \literalcode{bigToInt} returns
+\literalcode{{tag = "Ok", value = n}} when the integer lies in the same
+safe-integer range, or \literalcode{{tag = "Err", error = reason}} otherwise.
+Here \literalcode{n} is an ordinary number and \literalcode{reason} is a string.
+Every newly created value and field has both labels equal to the join of
+the input's value label and PC.
+\item[Failure behavior] A wrong input type causes a runtime error.
+For \literalcode{bigFromInt}, a fractional value, infinity, NaN, or a number
+outside the safe-integer range also causes a runtime error. In contrast,
+an out-of-range big integer passed to \literalcode{bigToInt} produces the
+error record described above.
+\end{description}
+The library function \literalcode{BigInt.toInt} converts these records to
+\literalcode{SOME n} or \literalcode{NONE}. The record returned by the primitive
+does not match either constructor directly.
+
+\subsubsection{\code{bigFromString}, \code{bigToString}}
+\begin{description}
+\item[Description] Parse a big integer from text or format one as decimal text.
+\item[Arguments] The argument of \literalcode{bigFromString} is a string;
+the argument of \literalcode{bigToString} is a big integer.
+\item[Returns] Parsing trims surrounding whitespace and uses the host's
+big-integer conversion, accepting decimal and base-prefixed forms. Success
+returns \literalcode{{tag = "Ok", value = n}}, where \literalcode{n} is a big
+integer; failure returns \literalcode{{tag = "Err", error = reason}}, with a
+string diagnostic. Formatting returns a decimal string without the
+\literalcode{n} suffix used in source literals. All newly created values and
+fields have value and type labels equal to the join of the input's value
+label and PC.
+\item[Failure behavior] A wrong input type causes a runtime error.
+An invalid integer string produces an error record instead.
+\end{description}
+The library functions \literalcode{BigInt.fromString} and \literalcode{BigInt.show}
+provide the corresponding interfaces; the former returns an option.
+
+\subsection{Strings and printed values}
+\label{sec:builtins-strings}
+String positions and lengths count UTF-16 code units. A character encoded
+as a surrogate pair occupies two positions. The \literalcode{String} module
+in Section~\ref{sec:library-text} builds its indexing and text operations on
+these primitives.
+
+\subsubsection{\code{intToString}, \code{stringToInt}}
+\begin{description}
+\item[Description] Format an ordinary number or parse one from a string.
+Despite their names, these functions also handle nonintegral numbers.
+\item[Arguments] One ordinary number for \literalcode{intToString}, or one
+string for \literalcode{stringToInt}.
+\item[Returns] Formatting returns the host's numeric string representation.
+Parsing ignores leading whitespace and reads a floating-point numeric
+prefix; trailing text after that prefix is ignored. If no numeric prefix
+can be read, the result is NaN. The result's value label joins the input's
+value label with PC; its type label is PC.
+\item[Failure behavior] A wrong input type causes a runtime error. An
+unparsable string returns NaN rather than an option, outcome, or error
+record. Parsing therefore does not validate the whole string as an integer.
+\end{description}
+
+\subsubsection{\code{strlen}}
+\begin{description}
+\item[Description] Obtain a string's length.
+\item[Arguments] One string.
+\item[Returns] Its number of UTF-16 code units. The result's value and type
+labels both equal the argument's value label.
+\item[Failure behavior] A non-string argument causes a runtime error.
+\end{description}
+
+\subsubsection{\code{charCodeAtWithDefault}}
+\begin{description}
+\item[Description] Read one string code unit, with a default for an index
+outside the string.
+\item[Arguments] One tuple \literalcode{(s, i, default)}, where \literalcode{s}
+is a string and \literalcode{i} is a number. The default may have any type.
+\item[Returns] The numeric code unit at a zero-based integral index
+\literalcode{i}. If \literalcode{i < 0} or \literalcode{i >= strlen s}, it
+returns the default's value. In either case, both result labels join the
+outer tuple label and all three component value labels, including the
+default even when it is unused.
+\item[Failure behavior] A wrong tuple shape, non-string first component,
+or non-number index causes a runtime error. The primitive does not require
+an integer index: after the explicit bounds check, it delegates to the
+host's code-unit lookup, which truncates fractional indices and treats
+NaN as zero. Integral indices give the behavior described above.
+\end{description}
+
+\subsubsection{\code{charFromCode}}
+\begin{description}
+\item[Description] Construct a string from a Unicode code point.
+\item[Arguments] One integral number from 0 through \literalcode{0x10FFFF}.
+\item[Returns] A string containing one code unit or a surrogate pair.
+Surrogate code points themselves are accepted and produce a single
+surrogate code unit. The value and type labels both equal the argument's
+value label. Since this operation accepts code points while
+\literalcode{charCodeAtWithDefault} reads code units, the two are not general
+inverses for characters represented by surrogate pairs.
+\item[Failure behavior] A non-number, nonintegral number, or number outside
+the stated range causes a runtime error.
+\end{description}
+
+\subsubsection{\code{substring}}
+\begin{description}
+\item[Description] Extract part of a string.
+\item[Arguments] One tuple \literalcode{(s, i, j)} containing a string and two
+numeric bounds.
+\item[Returns] The string from \literalcode{i}, inclusive, to \literalcode{j},
+exclusive. Bounds are converted to integers, clamped to the string's
+range, and exchanged when reversed. NaN is treated as zero. The result's
+value and type labels both join the outer tuple label and all three
+component value labels. Slicing can separate the two code units of a
+surrogate pair.
+\item[Failure behavior] A wrong tuple shape or component type causes a
+runtime error. An out-of-range bound is clamped rather than rejected.
+\end{description}
+
+\subsubsection{\code{strIndexOf}}
+\begin{description}
+\item[Description] Find the first occurrence of a substring at or after a
+given position.
+\item[Arguments] One tuple \literalcode{(s, needle, from)} containing the
+searched string, the substring, and a numeric starting position.
+\item[Returns] The zero-based code-unit index of the first match, or $-1$
+when none exists. The starting position is truncated to an integer and
+clamped to the string's range; NaN is treated as zero. An empty substring
+matches at that clamped position. The result's value and type labels both
+join the outer tuple label and all three component value labels.
+\item[Failure behavior] A wrong tuple shape, non-string text or substring,
+or non-number starting position causes a runtime error.
+\end{description}
+The library function \literalcode{String.indexOf} searches from the beginning
+and returns the index in an option rather than using $-1$ for absence.
+
+\subsubsection{\code{toString}, \code{toStringL}}
+\begin{description}
+\item[Description] Produce the runtime's printed representation of a value.
+The function \literalcode{toString} omits labels; \literalcode{toStringL}
+includes value and type labels.
+\item[Arguments] One value of any runtime type.
+\item[Returns] A string. Its value label joins PC with the labels accumulated
+while printing the value, including the outer value and the nested values
+the printer visits. Its type label is PC. Omitting printed labels does not
+remove these dependencies. Strings are represented with surrounding quote
+characters; containers use their ordinary printed forms.
+\item[Failure behavior] Any value is accepted. These operations produce
+a printed representation; they do not check serialization or parsing.
+The returned string need not be valid source text or reconstruct the
+original value.
+\end{description}
+
+\subsection{Byte encoding and compression}
+\label{sec:builtins-codecs}
+These primitives use a byte string to represent a sequence of bytes: each
+code unit has a value from 0 through 255. Compression encodes text as UTF-8
+before producing bytes; Base64 encodes those bytes for transport as text.
+The \literalcode{BytesAndZips} module in Section~\ref{sec:library-text} wraps
+the two decoding operations with \literalcode{Outcome} results. Those decoding
+primitives return tagged records, as described below.
+
+All four primitives take one string. Their results have value and type
+labels equal to the input's value label. In a returned record, this also
+applies to the tag, result, error record, and diagnostic string, so the
+success or failure of decoding remains classified like its input.
+
+\pagebreak
+\subsubsection{\code{base64Encode}, \code{base64Decode}}
+\begin{description}
+\item[Description] Convert a byte string to Base64 text, or decode Base64
+text to a byte string.
+\item[Arguments] Encoding takes a byte string; decoding takes Base64 text.
+\item[Returns] Encoding returns a string directly. Decoding returns
+one of these records:
+\begin{verbatim}
+{tag = "Ok", value = bytes}
+{tag = "Err", error = {reason = "not base64"}}
+\end{verbatim}
+The decoder removes whitespace, then requires characters from the standard
+Base64 alphabet, at most two final padding characters \literalcode{=}, and
+a total length divisible by four. The empty string is accepted.
+\item[Failure behavior] A non-string argument causes a runtime error.
+Encoding also rejects a string containing a code unit above 255. Malformed
+Base64 text produces the error record rather than a runtime argument error.
+\end{description}
+
+\subsubsection{\code{gzip}, \code{gunzip}}
+\begin{description}
+\item[Description] Compress UTF-8 text with gzip, or decompress gzip bytes
+and decode the result as UTF-8.
+\item[Arguments] A text string for \literalcode{gzip}, or a byte string for
+\literalcode{gunzip}.
+\item[Returns] Compression returns a byte string directly. Decompression
+returns one of these records:
+\begin{verbatim}
+{tag = "Ok", value = text}
+{tag = "Err", error = {reason = message}}
+\end{verbatim}
+The diagnostic message is a string. Invalid gzip, invalid decompressed UTF-8, and decompressed
+output exceeding the current 64 MiB limit produce error records.
+\item[Failure behavior] A non-string argument causes a runtime error.
+Compression rejects text containing an unpaired surrogate, and
+decompression rejects a string containing a code unit above 255. Both
+operations require compression support from the host; its absence is a
+runtime error, not a returned error record.
+\end{description}
+
+\subsection{Records, tuples, and runtime types}
+\label{sec:builtins-structures}
+These operations inspect a value's runtime type or convert between
+collection forms. They retain nested values rather than recursively
+converting their contents.
+
+\subsubsection{\code{recordExtend}}
+\begin{description}
+\item[Description] Add or replace a record field whose name is computed
+by the program.
+\item[Arguments] One tuple \literalcode{(record, name, value)}, where
+\literalcode{record} is a record, \literalcode{name} is a string, and
+\literalcode{value} may have any type.
+\item[Returns] A new record with the named field set to the supplied value.
+The original record remains unchanged. The new field's value and type
+labels join the supplied value label and the field-name label. Other
+fields retain their values and labels. The new record's outer value and
+type labels join PC, the argument tuple's outer label, and the field-name
+label.
+\item[Failure behavior] A wrong tuple shape, non-record first component,
+or non-string field name causes a runtime error. Replacing an existing
+field is permitted.
+\end{description}
+The current result-label calculation does not additionally join the
+original record's outer label. Checking that argument does join its label
+into the blocking label. This distinction matters when extending a record
+whose shape has a more restrictive label than the surrounding argument
+tuple; the primitive does not promise to preserve that label on the new
+record's outer value.
+
+\subsubsection{\code{recordToList}}
+\begin{description}
+\item[Description] Enumerate a record's fields as name--value pairs.
+\item[Arguments] One record.
+\item[Returns] A list of tuples \literalcode{(name, value)}, one per field.
+The result list's value and type labels join PC with the record's outer
+label. Each name carries the record label; each returned field value and
+its enclosing pair carry the join of the field's value label and the
+record label. Their type labels equal these new value labels. Nested
+contents of a field are unchanged. Field order follows the record's
+stored order and is not sorted by name.
+\item[Failure behavior] A non-record argument causes a runtime error.
+\end{description}
+
+\subsubsection{\code{listToTuple}}
+\begin{description}
+\item[Description] Convert a list to a tuple in the same element order.
+\item[Arguments] One list, of any length.
+\item[Returns] A tuple containing the original labeled elements. Its outer
+value and type labels join PC, the list's outer label, and every element's
+outer value label. The conversion also accepts empty and singleton lists,
+producing zero- and one-element tuples; these are distinct from unit and
+from an unwrapped element.
+\item[Failure behavior] A non-list argument causes a runtime error.
+\end{description}
+
+\subsubsection{\code{getType}}
+\begin{description}
+\item[Description] Obtain the name of a value's runtime type.
+\item[Arguments] One value of any runtime type.
+\item[Returns] One of the following strings:
+\begin{verbatim}
+"unit", "boolean", "number", "string", "bigint",
+"process_id", "level", "authority", "function",
+"tuple", "list", "record", "localobject"
+\end{verbatim}
+An unrecognized
+runtime kind yields \literalcode{"unknown"}. Syntactic variants have runtime
+type \literalcode{"tuple"}; this operation does not return their declared
+datatype name. The result's value label joins the argument's type label
+with PC, and its type label is PC.
+\item[Failure behavior] There is no argument-type restriction. The
+operation reports the outer runtime type without inspecting the contents
+of a tuple, list, record, or closure.
+\end{description}

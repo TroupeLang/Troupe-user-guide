@@ -1,0 +1,88 @@
+\section{Reproducibility}
+\label{sec:reproduce}
+The guide is built from LaTeX sources in the \literalcode{chapters/}
+directory. Its program listings are imported from the Troupe implementation
+so that the displayed source and the checked program come from the same
+file. Building the guide therefore requires the implementation checkout
+as well as the guide sources.
+
+The following commands build the PDF and check its examples. They assume
+that a built Troupe checkout is in the sibling directory \literalcode{../Troupe}:
+\begin{verbatim}
+make pdf TROUPE=../Troupe
+make check TROUPE=../Troupe
+\end{verbatim}
+The command \literalcode{make pdf} builds the document. The command
+\literalcode{make check} additionally runs every imported example through
+its existing test harness. A plain \literalcode{make} includes this check.
+Before checking examples, the implementation and its libraries must be
+built from the sources being used for the listings.
+
+\subsection{Installation}
+See the {\tt README} file provided with the installation.
+The implementation's \literalcode{docs/INSTALL.md} gives the current
+prerequisites and build instructions. The compiler and runtime options are
+described in Part~\ref{part:tools}.
+
+\subsection{Example validation}
+Each listing reads its source from the implementation checkout using
+\texttt{\textbackslash lstinputlisting}. The source index in
+this appendix identifies that file and the test that checks it.
+An excerpt can omit setup or output code for readability, but the check
+always executes the complete program with its test configuration.
+
+Evaluating a module's final expression constructs its exports; it does
+not by itself exercise the exported functions. Each module listing is
+therefore paired with an existing test program that imports and uses it.
+Compiling and running that program checks the module through the ordinary
+compiler and test harness.
+
+During typesetting, LaTeX records the imported source paths in
+\literalcode{build/listings.txt}. The checking script validates these
+paths and passes the local test programs to \literalcode{bin/golden}.
+Each program runs with and without Raw optimization, and in both
+output-color modes. The harness applies the test's accompanying options,
+input, and model-selection files, then compares its output with the
+existing golden reference. A missing reference is an error.
+
+The runner \literalcode{scripts/multinode-runner.sh} executes distributed
+examples. Their
+\literalcode{config.json} files specify the nodes and their settings.
+The harness uses this configuration to create the identities, aliases,
+and trustmaps needed for the example.
+
+The generated \literalcode{build/listing-checks.json} records the commands,
+selected sources, implementation revision, workspace state, and results.
+Logs remain under \literalcode{build/}. The report covers the imported examples;
+the implementation's full CI suite is a separate check. Changes to the
+implementation or a listing require a new run to produce an up-to-date report.
+
+\subsection{Implementation and research references}
+The following files are useful companions to the explanations in this PDF:
+\begin{itemize}
+ \item The files \literalcode{Troupe/docs/INSTALL.md},
+ \literalcode{DEVELOPMENT.md}, and \literalcode{MODULES.md} describe
+ installation, development commands, and module identities.
+ \item DC flow, authority, and nonmalleability judgments are implemented in
+ \literalcode{Troupe/rt/src/levels/DCLabels/dclabel.mts}. The module
+ \literalcode{rt/src/downgrading.mts} accounts for operand dependencies
+ and constructs the result labels.
+ \item The current region and receive protocol is implemented in
+ \literalcode{Troupe/rt/src/Thread.mts}, the receive builtin
+ (\literalcode{rt/src/builtins/receive.mts}), and
+ \literalcode{trp-rt/service.trp}.
+ \item The document \literalcode{Troupe/docs/LABELMODELS.md} describes model
+ selection. The DLM research decision record describes the prototype's
+ remote boundaries.
+ \item The repository \literalcode{troupe-formal-semantics} contains the
+ modeled machine, its theorem statement, receive constructions, and
+ their stated limits.
+\end{itemize}
+
+\clearpage
+\subsection{Listing sources}
+\label{sec:listing-sources}
+The paths below are relative to the Troupe implementation directory.
+Each listing number links back to its example. For a module, the entry
+also identifies the test program that imports and exercises it.
+\guidesourceindex

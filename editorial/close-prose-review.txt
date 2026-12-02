@@ -1,0 +1,69 @@
+Whole-manuscript prose review, 2 December 2026
+
+Sources and scope
+
+Read the author's original Troupe manual at commit 49676d2 and the complete
+OCaml introduction in Compilers/tiger/compilers-course-doc, revision
+439903062180b46e3aac2335dd92fc56b2ff44f7. The primer's examples develop across
+paragraphs: declared functions are reused, argument forms are distinguished
+through actual calls, and pattern bindings are explained through their results.
+Its OCaml type rules and presentation settings are not transferred to Troupe.
+
+The review covers the core language, DC labels and monitoring, downgrading,
+mailboxes, networking, advanced primitives, DLM, standard libraries, detailed
+language mechanisms, compiler/runtime options, and reference appendices.
+The original restoration records remain authoritative about which author
+passages were retained and why obsolete descriptions required correction.
+
+Changes
+
+Core examples now follow their prerequisites: bindings before aggregate
+examples using let, named functions before the closure example, and concrete
+module use before its export/import distinctions. Records and patterns are
+explained through the values and fields in the examples. Syntactic variants
+proceed through alternatives, constructor arguments, parameters, matching, and
+equality. Their dynamic typing and ordinary tuple representation remain explicit.
+
+Security explanations introduce the concrete policy or observation before the
+formula or mechanism. The text follows the existing fixtures through actual
+label comparisons, downgrades, receive boundaries, guarded evaluation, and
+network checks. Authority, nonmalleability, and prototype limitations remain
+distinct; the revision makes no new theorem or exhaustive-testing claim.
+
+The standard-library chapters explain purpose, argument conventions, results,
+and callback behavior, retaining documented failures and limitations. The
+compiler/runtime chapters explain commands and configuration in their order
+of use. The reference keeps suitable original descriptions and compact entries;
+the new prose supplies their missing connections rather than retitling them
+or turning the reference into a tutorial.
+
+Each assigned section was read as continuous prose and reread after editing.
+Parent integration revisited examples, prerequisites, source claims, original
+passages, headings, and the final typesetting. Searches and a successful build
+are not treated as proof that no editorial defect remains.
+
+Preservation and validation
+
+All 65 imported listing directives retain their source selections and captions;
+some moved to follow their prerequisites, so numbering is regenerated. The
+fixture set remains 61 unique sources, matching the prior successful existing
+golden and multinode runs. No new test framework, fixture, golden output,
+runtime change, or compiler change was introduced in this revision.
+
+At final verification, concurrent changes in the implementation checkout were
+detected in rt/src/levels/DLM/model.mts and rt/src/proptests/dlm.test.mts,
+and in their compiled artifacts. The imported fixture sources still match.
+The earlier successful harness results apply to their recorded implementation
+snapshot; they do not establish validation of the newer DLM implementation.
+No runtime tests were repeated during this prose-only review.
+
+The additional short datatype declarations are illustrative source fragments,
+not complete programs advertised as having been run by the harness. Their
+syntax and the surrounding behavior were checked against implementation
+documentation and existing examples.
+
+Original prelude.tex and defs.tex, fonts, listing settings, and page geometry
+remain unchanged. The requested ordinary string spaces and appendix source
+index remain in place. Local fitting and page-break corrections adapt the
+new text to that presentation. The build/close-layout files record the final
+typesetting, source/hash checks, and visual inspection for this edition.

@@ -1,0 +1,387 @@
+\section{The basic language}
+\label{sec:language}
+At the very core of \troupelang\ is a dynamically typed functional programming language without mutable references.
+
+\subsection{Types and values}
+\troupelang\ has the following types:
+\begin{description}
+\item [Unit] Unit type with the unit value \textcode{()}.
+\item [Booleans] Boolean type with literals \textcode{true} and \textcode{false}.
+\item [Number] Number type, represented as JavaScript double-precision numbers.
+\item [Big integer] Arbitrary-precision integers, with literals such as \literalcode{42n}.
+\item [String] String type. String literals are created by placing text between double quotes, e.g., "hello, world".
+\item [Tuple] Tuple aggregate, e.g., \textcode{("hello", (), true, 42)}.
+\item [List] List aggregate, with empty list denoted as \textcode{[]}.
+\item [Record] Named fields, e.g., \literalcode{{x = 10, y = 20}}.
+\item [Scope capability] A capability used to manage a receive region (Section~\ref{sec:mailboxes}).
+\item [Function] Function type. Function values are created either using \textcode{fn x => e} syntax or using the let-fun declarations (cf. Sec~\ref{sec:letfun}).
+\item [Process Id] Process identifier (cf. Section~\ref{sec:concurrency}).
+\item [Label] Security label (cf. Section~\ref{sec:dc}).
+\item [Authority] Declassification capability (cf. Section~\ref{sec:downgrading}).
+\end{description}
+Note that strings are also used for referring to node identities.
+
+The language also provides syntactic variants, described in
+Section~\ref{sec:syntactic-variants}. Their values are represented using
+tuples.
+
+Big integers form a separate type with separate arithmetic operations;
+the numeric operator \literalcode{+} does not accept them.
+
+\subsection{Thread-local control flow}
+Troupe uses SML-like syntax for thread-local operations.
+
+\subsubsection{If expressions}
+Conditionals have the form \textcode{if e0 then e1 else e2}, where \textcode{e0} is the guard of the conditional. 
+The branch \textcode{e1} is chosen if \textcode{e0} evaluates to true; otherwise, the branch \textcode{e2} is chosen.
+The guard must produce a Boolean.
+
+\subsubsection{Let expressions}
+Let expressions are used for binding names to values. The basic value binding uses the \textcode{let val} syntax. 
+Several bindings may appear in one block, and references to the earlier bindings in the block are allowed. 
+\begin{lstlisting}
+let val x = 20
+    val y = x + 2
+in x + y
+end  
+\end{lstlisting}
+Declarations are evaluated in order. The expression after \literalcode{in}
+determines the result of the block. Expressions can also be sequenced
+with \literalcode{;}.
+
+
+\subsection{Tuples and lists}
+
+A tuple groups a fixed number of values. For example,
+\literalcode{(2, "hello", true)} contains three components, whose positions
+are numbered from zero. The expression \literalcode{triple.0} selects the
+first component of a tuple named \literalcode{triple}; the index must be
+written as a constant. The following example selects 1 from the pair
+\literalcode{(1, 2)}:
+\guideexample{tests/rt/pos/core/tuples_idx01.trp}{Tuple projection uses a zero-based index.}
+Projection fails if the value is not a tuple or the requested component
+does not exist. Parentheses around a single expression only group that
+expression: \literalcode{(x)} has the same value as \literalcode{x}. Unit
+is written \literalcode{()}.
+
+A list can have any number of elements. The expression
+\literalcode{[1, 2, 3]} constructs a list of three numbers, while
+\literalcode{[]} is the empty list. The operator \literalcode{::} adds an
+element at the front: \literalcode{1 :: [2, 3]} produces
+\literalcode{[1, 2, 3]}. Part~\ref{part:library} describes the operations
+provided by the \literalcode{List} library.
+
+\subsection{Records}
+
+\label{sec:records}
+A record groups values under named fields. For example, the record
+\literalcode{{x = 10, y = 20}} has two fields named \literalcode{x} and
+\literalcode{y}. If \literalcode{point} is bound to this record, then
+\literalcode{point.x} evaluates to 10. The name after the dot specifies
+the field to select; it is not an expression to evaluate. Selecting a
+field that the record does not contain is a runtime error.
+
+A field can contain any Troupe value, including another record, a list,
+or a function. When a field is initialized from a variable with the same
+name, the repeated name can be omitted. For example, \literalcode{{x, y}}
+means \literalcode{{x = x, y = y}}. The next program uses this shorthand
+for two fields and supplies the third field explicitly:
+\guideexample{tests/rt/pos/core/record-shorthand.trp}{A record field can take its value from a binding with the same name.}
+
+Records are immutable. To change one field while retaining the others,
+construct a new record using \literalcode{with}. In the next example,
+\literalcode{point1} has \literalcode{x = 10} and \literalcode{y = 0};
+\literalcode{point0} still has zero in both fields.
+\guideexample{tests/rt/pos/core/record-with01.trp}{Updating a field produces a new record.}
+The same notation can add a field. Here \literalcode{point1} contains the
+original \literalcode{x} and \literalcode{y} fields and a new field
+\literalcode{z = 10}:
+\guideexample{tests/rt/pos/core/record-with02.trp}{Record extension adds a field to a new record.}
+Several fields may be supplied, separated by commas. If a field is
+supplied more than once, the last supplied value is used. To compute a field name at runtime, use the function
+\literalcode{recordExtend}, introduced below.
+
+\input{chapters/operators.tex}
+
+\subsection{Functions}
+
+\label{sec:letfun}
+Functions are declared using \textcode{let fun} syntax. Mutually recursive functions
+are delimited using the \textcode{and} keyword.
+\guideexample{tests/rt/pos/core/even.trp}{The functions for even and odd arguments are mutually recursive.}
+
+Function application has the form \textcode{e0 e1}. Curried function declarations and partial
+application are supported, e.g.:
+\guideexample{tests/rt/pos/core/inc.trp}{Partial application produces a function that increments its argument.}
+
+For example, a Fibonacci function in \troupelang\ is written exactly as in SML sans type annotations.
+\guideexample{tests/rt/pos/core/fib10.trp}{The Fibonacci function returns 55 for the argument 10.}
+
+Note that \troupelang\ is dynamically typed. For example, a program such as {\tt 1 + () } results in a
+runtime type error.
+
+Functions are also values. The expression \literalcode{fn x => e}
+constructs an anonymous function with parameter \literalcode{x} and body
+\literalcode{e}. The body can refer to bindings in the scope where the
+function is constructed. Those bindings remain available when the function
+is later called.
+
+For example, the function \literalcode{mkFun} below returns an anonymous
+function. The call \literalcode{mkFun 2} binds \literalcode{x} to 2, and
+the returned function retains that binding. Calling \literalcode{f ()}
+therefore returns 2, although the call to \literalcode{mkFun} has finished.
+\guideexample{tests/rt/pos/core/funs01.trp}{The returned function retains its argument's binding.}
+
+Built-in functions use the same application syntax. The operation
+\literalcode{recordExtend (record, fieldName, value)} constructs a record
+with a computed string field name, replacing the field if it already
+exists. The operation \literalcode{print value} writes a value to standard
+output. Its information-flow checks are introduced in
+Section~\ref{sec:monitoring}; Section~\ref{sec:advanced} describes the
+I/O operations in detail.
+
+\subsection{Patterns and case analysis}
+Case expressions have the form
+\begin{lstlisting}
+case e of 
+   pat_1 => e_1
+ | pat_2 => e_2 
+ |  ...
+ | pat_n => e_n
+\end{lstlisting}
+Here, \textcode{pat\_1}, ..., \textcode{pat\_n} are the patterns that are matched against the expression \textcode{e}, and the \textcode{e\_1}, ..., \textcode{e\_n} are the 
+expressions to evaluate. Patterns range over literals, including \textcode{()}, booleans, numbers, and string literals, as well as the 
+aggregate constructors, and the wildcard pattern \_.
+
+A case expression tries its clauses in order and evaluates the body of
+the first matching clause. Patterns also occur in value bindings and
+function clauses. A case expression, function application, or value
+binding fails if its pattern has no match.
+
+A variable in a pattern is bound to the corresponding part of the matched
+value. An earlier binding of the same name does not turn the pattern into
+an equality test. For example, the pattern \literalcode{(x, 1)} binds its
+first component to \literalcode{x} and tests that its second component
+equals 1, regardless of any earlier value of \literalcode{x}.
+
+Label literals can also be used as patterns. Big-integer literals and
+negative-number expressions are not supported as literal patterns. The wildcard
+\literalcode{_} matches any value without binding a name. For example,
+\literalcode{val _ = effect} evaluates an expression and discards its
+result. Constructor patterns are introduced with syntactic variants below.
+
+Function clauses are separated by \literalcode{|}. In the following
+example, the first clause matches the empty list. The second matches a
+head and tail using \literalcode{x :: xs}, and continues recursively on
+the tail.
+\guideexample{tests/rt/pos/core/sum.trp}{The function traverses a list by matching its head and tail.}
+
+The tuple pattern \literalcode{(x, y)} matches a pair and binds its two
+components; it does not match a tuple with a different number of components.
+Similarly, the list pattern \literalcode{[x, y]} matches a list of exactly
+two elements, whereas \literalcode{x :: xs} matches any nonempty list.
+Patterns may be nested, as in \literalcode{(x, [y, z])}.
+
+The record pattern \literalcode{{x, y}} matches a record with exactly
+those two fields. To allow other fields, end the pattern with
+\literalcode{..}. For example, \literalcode{{x, ..}} selects the field
+\literalcode{x} and ignores any other fields. The pattern \literalcode{{}}
+matches only an empty record; \literalcode{{..}} matches any record.
+\guideexample{tests/rt/pos/core/record-patterns_01.trp}{A record pattern binds the selected fields.}
+
+A record pattern can bind a field to a different variable name. In
+\literalcode{{x = horizontal, ..}}, the value of field \literalcode{x}
+is bound to \literalcode{horizontal}. The pattern can also inspect a
+nested value: \literalcode{{position = (x, y), ..}} requires the field
+\literalcode{position} to contain a pair and binds its components.
+A field cannot occur twice in one record pattern. Record patterns work in
+\literalcode{val} bindings, function arguments, \literalcode{case} clauses, and message
+handlers. Function and case clauses do not have a general \literalcode{when}
+guard; guards are part of the message-handler syntax introduced below.
+
+Matching a pattern can reveal the shape or contents of a value. The monitor
+tracks these observations, including observations of fields within a record.
+Section~\ref{sec:monitoring} develops the corresponding label propagation.
+
+\input{chapters/syntactic-variants.tex}
+
+\subsection{Imports and modules}
+
+\label{sec:imports}
+Programs use \literalcode{import} declarations to refer to libraries and
+other source files. For example, \literalcode{import List} makes the
+operations of the installed \literalcode{List} library available to the
+program. Its \literalcode{head} function can then be called either as
+\literalcode{head xs} or as \literalcode{List.head xs}. Library names are
+case-sensitive.
+
+An import can give the library another name. In the following example,
+\literalcode{List} is imported as \literalcode{L}. Both \literalcode{head}
+and \literalcode{L.head} refer to the same function; the two calls print
+1 and 4 respectively.
+\guideexample[firstline=3]{tests/rt/pos/core/qualified-import-as-unqualified.trp}{An alias leaves unqualified names available (excerpt).}
+
+When libraries export overlapping names, a qualified import can make the
+intended function explicit. Adding \literalcode{qualified} requires calls
+to use the qualifier. In the next example the imported function is
+available as \literalcode{L.head}, and the import does not introduce the
+unqualified name \literalcode{head}.
+\guideexample[firstline=2]{tests/rt/pos/core/qualified-import-as.trp}{A qualified import restricts access to qualified names (excerpt).}
+
+An import can also select particular values. The following table compares
+these forms:
+\begin{center}
+\begin{tabular}{P{.44\linewidth}P{.48\linewidth}}
+\textbf{Declaration} & \textbf{Names made available} \\
+\literalcode{import List} & Exported names such as \literalcode{head}, and qualified names such as \literalcode{List.head}. \\
+\literalcode{import List as L} & Exported names such as \literalcode{head}, and qualified names such as \literalcode{L.head}. \\
+\literalcode{import qualified List as L} & Qualified names such as \literalcode{L.head} only. \\
+\literalcode{import {head} List as L} & Only \literalcode{head} and \literalcode{L.head}. \\
+\end{tabular}
+\end{center}
+Selection can be combined with \literalcode{qualified}. A local binding
+takes precedence over an imported value. An import qualifier such as
+\literalcode{L} is a name used to resolve imports, rather than a record
+that can itself be passed to a function. If a local value is bound to
+\literalcode{L}, then \literalcode{L.head} selects a field of that local
+value instead.
+
+Constructors that take arguments can be passed to imported functions just
+like other functions. The following example imports \literalcode{map}
+from \literalcode{List} and applies \literalcode{SOME} to each list element.
+\guideexample[firstline=2]{tests/rt/pos/synvar/ctor-as-function.trp}{A constructor can be mapped over a list (excerpt).}
+
+To import a source file belonging to the program, use a quoted relative
+path. For example, \literalcode{import "./Utilities"} imports
+\literalcode{Utilities.trp} from the directory containing the importing
+file. These paths begin with \literalcode{./} or \literalcode{../} and
+omit the \literalcode{.trp} extension. Aliases, qualified imports, and
+selection work in the same way for these modules as for installed
+libraries. A module may import other modules, but the dependencies must
+not form a cycle.
+
+A module chooses which values to make available by returning a list of
+exports. Each entry pairs a public name with the local name of the value
+to export, as in \literalcode{("publicName", localName)}. For example,
+the following module exports its functions \literalcode{bang} and
+\literalcode{shout}:
+\guidemoduleexample[firstline=2]{tests/rt/pos/modules/modsrc/util/ModuleDiamondFmt.trp}{tests/rt/pos/modules/module-import-qualified.trp}{A module exports two named functions (excerpt).}
+
+The export list can be the result of a \literalcode{let} expression, as
+above. Its second components must be local names; a computed value must
+first be bound to a name before being exported. The public name can differ
+from the local name, and bindings omitted from the export list are private.
+
+The next program imports this module as \literalcode{Fmt} and calls
+\literalcode{Fmt.bang}. It writes the resulting string
+\literalcode{"qualified!"} and a newline to standard output. The operation
+\literalcode{fwrite} and the \literalcode{stdout} descriptor are described
+in Section~\ref{sec:advanced-io}.
+\guideexample[firstline=3]{tests/rt/pos/modules/module-import-qualified.trp}{A program imports that module through an alias (excerpt).}
+
+Imports must precede the operator declarations, syntactic-variant
+declarations, and main expression. Section~\ref{sec:language-details}
+describes this ordering and the rules for compiling modules separately.
+
+\subsubsection{Imported constructors}
+Libraries and modules also export the syntactic-variant declarations in
+their headers. Their constructors can then be used in expressions and
+patterns. For example, an import of \literalcode{VariantsDemo} provides both
+\literalcode{CIRCLE} and \literalcode{VariantsDemo.CIRCLE}.
+The constructor can also be named through its declaration:
+\newline\literalcode{VariantsDemo.shape.CIRCLE}.
+Here, \literalcode{shape} identifies the particular declaration.
+\guideexample[linerange={5-5,10-10,13-13}]{tests/rt/pos/synvar/import-bare-and-qualified.trp}{An import provides bare and qualified constructor names (excerpt).}
+The excerpt shows the import and two uses of its constructors. The
+complete program also applies functions to these values and matches them
+against constructor patterns.
+
+An alias also changes constructor qualifiers. With the modifier
+\literalcode{qualified}, constructor names must be qualified. Selection, however, restricts only the exported values;
+it does not filter the syntactic-variant declarations. To use a module's
+constructors, the program must import that module directly. Importing
+another module that depends on it does not re-export those declarations.
+
+A syntactic-variant declaration and an ordinary value can have the same
+name. Dotted names can nevertheless become ambiguous: if
+\literalcode{shape.CIRCLE} could name both a constructor and a field of
+a local record named \literalcode{shape}, the compiler rejects that use.
+
+\subsection{Concurrent threads}
+
+\label{sec:concurrency}
+New processes are created using \code{spawn} function that takes as its argument a unit-argument function.
+It returns the process identifier of the new process, and starts the new process that from now on runs concurrently with the
+parent process.
+These processes are Troupe threads scheduled by one host runtime.
+The operation \literalcode{self ()} returns the calling thread's identifier.
+
+\subsubsection{Sending and receiving messages}
+Process communication in Troupe happens via message passing.  Every process has a designated mailbox,
+and other processes may send messages to that mailbox. Only the process that owns the mailbox may pick the messages from it.
+
+
+To send a message to another process, we use function \code{send} that accepts as its argument a tuple of
+a process identifier and a value to send. To receive a message from the mailbox, we use function \code{receive}
+that accepts as its argument a list of handlers that select a message from the mailbox.
+
+\guideexample{tests/rt/pos/core/sendreceive02.trp}{A child sends a result to its parent.}
+
+\paragraph{Handlers}\label{sec:handlers}
+In the example above, the expression \textcode{hn x => ...} is a \emph{handler}. 
+Handlers are used for selecting messages from the mailbox. The syntax for handlers is
+\begin{center}
+ \textcode{hn $\mathit{pat}$ when $\mathit{e_1}$ => $\mathit{e_2}$}
+ \end{center}
+ 
+ Here, $\mathit{pat}$ is the pattern to match, $\mathit{e_1}$ is the guard expression, and $\mathit{e_2}$ is the body of the handler. 
+ The guard part of the handler (\textcode{when $\mathit{e_1}$}) may be omitted. 
+ %
+ When several handlers are provided they are used in the order they appear in the list.
+Finally, note that, on each invocation of \textcode{receive}, only one message is selected. Subsequent selection
+requires another call to \textcode{receive}.
+ %
+Finally, note that handlers are first class (see also the implementation note below).  
+
+\paragraph{Constraints on the guard expressions}
+Evaluation of pattern and guard expressions is \emph{sandboxed} -- it may not invoke I/O operations, or 
+spawn threads.
+
+
+\paragraph{Implementation note} 
+Internally, handlers are desugared into a function with a case expression that returns a tuple such that the first 
+element of the tuple indicates whether the message should be picked or not, and the second element is the body 
+of the handler wrapped in a function, e.g., a value of the form \textcode{fn () => $\mathit{e_2}$}.
+
+\subsubsection{Receive with a timeout}
+The following listing illustrates a program that implements
+receive with a timeout. In the code below, the primitive \textcode{sleep}
+suspends the execution of the thread for the specified number of milliseconds,
+while the primitive \textcode{mkuuid} creates a unique string.
+The use of the unique string avoids creating a confusion when multiple
+timeouts may be involved.
+The excerpt omits a second sender that delivers a message after two seconds.
+\guideexample[linerange={1-6,8-11}]{tests/rt/pos/core/timeout.trp}{A timeout message carries a fresh identifier (excerpt).}
+
+\subsubsection{Updateable service}
+The listing below presents an example of an updateable service -- 
+this is implemented by having a dedicated handler selecting on 
+messages with the \textcode{"UPDATE"} string.
+The service initially handles requests by returning a counter. An update
+message supplies a new function, which continues with the current counter
+as its argument. The excerpt shows the additional handlers in the second
+version and the client that installs it. The client then requests the
+square of 42 and stops the server.
+\guideexample[linerange={12-18,20-25}]{tests/rt/pos/core/codeupdate.trp}{An update message replaces the service function (excerpt).}
+
+Message selection and its security conditions are developed in
+Section~\ref{sec:mailboxes}.
+
+\subsubsection{Syntactic variants as messages}
+Syntactic variants can distinguish the messages accepted by a process.
+The following program declares two alternatives: \literalcode{PUT} carries
+a number, and \literalcode{DONE} carries no argument. The first handler
+extracts the number and adds it to the running total. The second prints
+the total and terminates. The pattern \literalcode{PUT n} is enclosed in
+parentheses because the constructor takes an argument.
+\guideexample[firstline=3]{tests/rt/pos/synvar/send-variants.trp}{A thread receives messages expressed as syntactic variants (excerpt).}

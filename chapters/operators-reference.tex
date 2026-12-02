@@ -1,0 +1,171 @@
+\subsection{Operators and fixity}
+\label{sec:operator-reference}
+An infix operator places its name between its two operands, as in
+\literalcode{a + b}. In addition to the built-in operators introduced in
+Section~\ref{sec:operators}, Troupe allows a program to define operators
+of its own. A user-defined operator is an ordinary curried function with
+a symbolic name. Thus the expression \literalcode{a <+> b} calls the
+function \literalcode{( <+> )} with arguments \literalcode{a} and
+\literalcode{b}, just as the expression \literalcode{( <+> ) a b} does.
+The call has the same effects and label propagation as any other function
+call. The meanings of built-in operators are fixed and cannot be redefined.
+
+\subsubsection{Operator declarations}
+Defining an operator requires a function binding and, for infix use, a
+\emph{fixity declaration}. The binding gives the operator its behavior;
+the fixity declaration tells the compiler how to group it with neighboring
+operators. A function binding uses a parenthesized name, as in
+\literalcode{fun ( <+> ) a b = a + b}.
+
+The declaration \literalcode{infixl 6 <+>} assigns precedence 6 and left
+associativity to this operator. Precedence levels range from 0 to 9, with
+larger numbers binding more tightly. Left associativity means that a chain
+of applications groups from the left: the expression
+\literalcode{a <+> b <+> c} means \literalcode{(a <+> b) <+> c}.
+The keyword \literalcode{infixr} instead specifies right associativity,
+and \literalcode{infix} specifies that equal-precedence applications must
+be separated by parentheses. For example, the declarations
+\literalcode{infixr 5 ++} and \literalcode{infix 4 <=>} select those two
+forms. Several names can share a declaration, as in
+\literalcode{infixl 6 <+> <.>}.
+
+Fixity declarations apply throughout their file. They must follow imports
+and native requirements and precede syntactic-variant declarations and the
+main expression; they cannot occur inside a local \literalcode{let}.
+The following example declares three fixities and then defines the
+corresponding functions.
+\guideexample[firstline=3]{tests/rt/pos/operators/operator-basics.trp}{Fixity declarations determine how the operator applications group (excerpt).}
+The expression bound to \literalcode{chain} groups as
+\literalcode{(1 <+> 2) $$ (3 <+> 4)} because the declared precedence groups
+the additions first. The expression bound to \literalcode{rightAssoc}
+groups as \literalcode{10 >=> (3 >=> 2)}. Since this example defines the
+operator \literalcode{>=>} using subtraction, its result is \literalcode{9}.
+
+An operator name consists of consecutive symbolic characters, all of
+which belong to the same name until another kind of character or a space
+is reached. Its first character must be one of \literalcode{$}, \texttt{\%}, or \literalcode{& * + - / < = > @ ^ |}; later
+characters may additionally be \literalcode{! ~ ? : .}. Reserved spellings
+keep their existing meanings. Thus the operator \literalcode{<>} denotes
+built-in inequality, while \literalcode{<>>} is an available user-defined
+name. The only available single-character user operators are
+\literalcode{$} and \texttt{\%}. A parenthesis immediately followed by
+\literalcode{*} begins a comment. Parenthesized operator names should
+therefore include spaces, as in \literalcode{( <*> )} or \literalcode{( * )}.
+
+\subsubsection{Precedence and associativity}
+The table gives the built-in operators' precedence from weakest to
+strongest. A user operator at an integer level groups with these operators
+according to that level. Some built-ins fall between adjacent integer
+levels, as indicated in the table; a user declaration cannot select one
+of those intermediate levels.
+
+When neighboring operators have the same precedence, their associativity
+must agree. Two left-associative operators group from the left, and two
+right-associative operators group from the right. A non-associative
+operator, or a mixture of left and right associativity, requires
+parentheses to specify the intended grouping.
+\begin{center}
+\begin{tabular}{P{.18\linewidth}P{.52\linewidth}P{.20\linewidth}}
+\textbf{Level} & \textbf{Built-in operators} & \textbf{Grouping} \\
+0--1 & No built-ins & User-declared \\
+2 & \literalcode{andalso orelse} & Left \\
+3 & No built-ins & User-declared \\
+4 & \literalcode{= <> < > <= >=} & Non-associative \\
+Between 4 and 5 & \literalcode{andb orb xorb} & Left \\
+Between 4 and 5 & \literalcode{<< >> ~>>} & Left; tighter than the preceding row \\
+5 & No built-ins & User-declared \\
+6 & \literalcode{+ -} & Left \\
+7 & \literalcode{* / div mod} & Left \\
+8 & \literalcode{::} & Right \\
+Between 8 and 9 & \literalcode{raisedTo} & Left \\
+Between 8 and 9 & \literalcode{isTuple}, then \literalcode{isList}, then \literalcode{isRecord}, then \literalcode{not} & Prefix; increasing strength \\
+9 & \literalcode{^} & Left \\
+\end{tabular}
+\end{center}
+Function application and field projection bind more tightly than the
+binary operators in the table. The expression
+\literalcode{f x + record.y} therefore means
+\literalcode{(f x) + (record.y)}. Numeric negation applies to a function
+application as a whole: the expression \literalcode{-f x} means
+\literalcode{-(f x)}. Parentheses can change these groupings explicitly.
+
+The table explains the preceding grouping examples.
+The constructor \literalcode{::} binds more tightly than the operator
+\literalcode{+}, so \literalcode{1 + 2 :: []} groups as
+\literalcode{1 + (2 :: [])} and attempts to add a number and a list.
+The expression \literalcode{(1 + 2) :: []} constructs a singleton list.
+Similarly, the operators \literalcode{andalso} and \literalcode{orelse}
+share a precedence level, so \literalcode{a orelse b andalso c} means
+\literalcode{(a orelse b) andalso c}. String concatenation binds more
+tightly than the operator \literalcode{not}. After grouping has determined each operation's operands, those operands
+must still satisfy its runtime type requirements.
+
+The expression \literalcode{1 = 2 = 3} is rejected because comparison is
+non-associative. A chain mixing operators declared by
+\literalcode{infixl 6 <+} and \literalcode{infixr 6 +>} is also rejected:
+equal precedence cannot resolve their conflicting associativities.
+Parentheses must specify the intended subexpression in either case.
+Compilation also rejects an infix user operator without a fixity in scope,
+duplicate fixity declarations in one file, and levels outside 0--9.
+
+\subsubsection{Operators as function values}
+Parentheses make an operator available as a function value in prefix form.
+The expression \literalcode{( + )} denotes a curried function equivalent to
+\literalcode{fn a => fn b => a + b}. Applying it to one argument, as in
+\literalcode{( + ) 1}, produces a function that adds 1 to its argument.
+The application \literalcode{( - ) 10 3} subtracts 3 from 10, while the
+expression \literalcode{(- x)} performs ordinary numeric negation.
+A user operator's prefix form requires its value binding, but no fixity
+declaration.
+\guideexample[firstline=3]{tests/rt/pos/operators/operator-sections.trp}{Parenthesized built-in operators behave as curried functions (excerpt).}
+In this example, the binding of \literalcode{a} adds 1 and 2, while the
+binding of \literalcode{b} prepends 1 to the list \literalcode{[2, 3]}.
+The last binding uses the unary minus form, so \literalcode{n} is
+\literalcode{-3}. These arithmetic and list operators perform the same operations in
+prefix and infix form.
+
+An operator can be bound or passed wherever an ordinary function can.
+For example, the declaration \literalcode{val combine = ( <+> )} names the
+function, and \literalcode{val (( <.> ), other) = pair} binds one component
+under a symbolic name. Partial application supplies the first argument.
+Fixing the second argument instead requires a function such as
+\literalcode{fn x => x - 3}.
+
+The resulting function must follow the calling convention expected by its
+caller. For example, the library function \literalcode{List.foldl} passes
+a pair to its callback. The expression
+\literalcode{List.foldl (fn (x, acc) => ( + ) x acc) 0 xs}
+adapts that pair to the operator's two curried arguments.
+
+The infix operators \literalcode{andalso} and \literalcode{orelse}
+short-circuit, whereas their parenthesized forms are ordinary curried
+functions. Function application evaluates the arguments before the body
+chooses a result. Consequently, the expression
+\literalcode{( andalso ) false (f ())} still evaluates \literalcode{f ()}.
+Conditional evaluation requires the infix forms.
+
+\subsubsection{Operator imports and exports}
+A module exports a user operator as a named function, for example through
+the entry \literalcode{("<+>", ( <+> ))} in its export list. A fixity must
+be in scope when the symbolic name is exported. That fixity accompanies
+the value through library and module interfaces.
+\guidemoduleexample[firstline=3]{tests/rt/pos/operators/modsrc/OpsDoc.trp}{tests/rt/pos/operators/operator-module-import.trp}{A module exports operators and their fixities (excerpt).}
+\guideexample[firstline=3]{tests/rt/pos/operators/operator-module-import.trp}{The import permits infix use and qualified prefix access (excerpt).}
+The importing program can use \literalcode{<+>} and \literalcode{$$}
+between their operands without declaring their fixities again. It can
+also name the same exported function through the module qualifier, as in
+\literalcode{OpsDoc.( <+> ) 10 5}.
+
+An unqualified import makes an exported operator available infix.
+Selection, as in \literalcode{import { ( <+> ), render } Pretty}, limits both
+the values and the fixities imported. A qualified import provides prefix
+access such as \literalcode{Pretty.( <+> )}; it does not supply an unqualified
+fixity for infix use. Built-in operator functions are written
+unqualified, as \literalcode{( + )}, rather than as members of a module.
+
+A local fixity declaration takes precedence over imported fixities.
+Among unqualified imports of the same operator name, the later import
+wins. A module can re-export an imported operator using the fixity
+already in its environment. These declarations determine the grouping of
+ordinary function applications; they provide no overloading based on the
+arguments' runtime types.

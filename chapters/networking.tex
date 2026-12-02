@@ -1,0 +1,192 @@
+\section{Networking}
+\label{sec:network}
+Troupe's runtime connects to a distributed p2p system. 
+Each instance of the runtime is associated with a network node that uses a
+unique network identifier. The identifier information is typically stored in files,
+and is provided as arguments to the runtime at startup.
+A node can contain many Troupe threads. Authenticating the peer answers which node is at the
+other end of a connection; it does not establish that the host will enforce
+a confidentiality policy or that its incoming integrity claims are valid.
+Those are separate local trust assumptions.
+
+\subsection{Registering and looking up processes}
+Node identifiers can be used to register and look processes up.
+Consider a simple echo service running on two nodes. The implementation's
+multinode harness generates their identities, aliases, and trustmaps.
+From the Troupe checkout, the example runs with the command:
+\begin{verbatim}
+scripts/multinode-runner.sh \
+  tests/rt/multinode-tests/basic-echo/config.json
+\end{verbatim}
+The configuration describes the two nodes, their source files, and their
+trust. Each node's private identity should be generated and retained
+locally; it should not be copied from another installation or obtained
+from a public identifier-generation service.
+
+The \code{register} primitive is used to bind a process to a name. Because this is a
+node-wide operation, it requires root authority.  If we know 
+the node identity and the name at which a process is bound, we can find the process at that node, using the 
+\code{whereis} primitive.
+Registration also requires a blocking label that flows to flow bottom.
+The calls have the forms \literalcode{register (name, pid, authority)} and
+\literalcode{whereis (nodeName, name)}. Once a process identifier is obtained,
+\literalcode{send} uses the same source interface as a local send.
+
+The server registers its name and waits for an echo request:
+\guideexample[firstline=12,lastline=17,firstnumber=12]{tests/rt/multinode-tests/basic-echo/echo-server.trp}{The server registers its name and matches an echo request (excerpt).}
+The handler's body logs the request, then replies to the supplied process
+identifier using the following binding. Other diagnostic output and the
+handler's completion code are omitted here.
+\guideexample[firstline=19,lastline=19,firstnumber=19]{tests/rt/multinode-tests/basic-echo/echo-server.trp}{The selected handler sends the reply (excerpt).}
+The client looks up that name, sends its request, and receives the reply.
+The remainder of the client compares \literalcode{response} with
+\literalcode{test_msg} and exits with success or failure accordingly.
+\guideexample[firstline=14,lastline=21,firstnumber=14]{tests/rt/multinode-tests/basic-echo/echo-client.trp}{The client looks up the server and exchanges a message (excerpt).}
+Both programs include finite termination and failure handling. Their
+shared \literalcode{config.json} defines the complete distributed example,
+which is run and checked by the multinode harness.
+
+\subsection{Identity, connectivity, and trust}
+The option \literalcode{--id} selects a persistent node identity.
+If no identity is provided, the runtime generates a fresh identifier at startup.
+
+Aliases are a mechanism that allows us to avoid having hardcoded node identifiers in the source code. 
+The alias mechanism operates in the way of the traditional Unix hosts files.
+To use this mechanism, we need to provide the path to a special alias file that contains a mapping between
+alias strings and network identifiers. In the text of the program, an alias string must start with character~"@".
+The option \literalcode{--aliases} selects this mapping. An alias provides
+a name for a peer without granting authority.
+
+The option \literalcode{--trustmap} selects the local trust assignments. Connectivity
+may also require a relay configured with \literalcode{--relay} or
+\literalcode{p2pconfig.json}; see \literalcode{docs/NETWORKING.md} for deployment details.
+Part~\ref{part:tools} describes the complete option and file formats.
+
+By default, all nodes in Troupe are mutually distrusting. We can increase
+trust in certain nodes by passing a trust map file that includes their
+identities and trust levels.
+For DC, a trustmap entry is a label $T=\dc{S_T}{I_T}$ describing local
+assumptions about that peer. An unlisted peer receives NULL trust, which
+pairs public confidentiality with weakest integrity. The default therefore
+ascribes no strongest-integrity claim to public information, unlike flow
+bottom.
+
+\subsection{Outgoing disclosure and incoming claims}
+Sending a value to another node makes that value available to the
+receiving host. The sender must therefore check whether its trust
+assignment for that host permits the disclosure. Preparing the message
+for transport, or \emph{serialization}, accumulates a label
+$L=\dc{S_L}{I_L}$ from the exported information. For the destination
+trust label $T=\dc{S_T}{I_T}$, the outgoing confidentiality check is:
+\[
+ S_T\Rightarrow S_L.
+\]
+This implication requires the peer's confidentiality assumption to cover
+the information being disclosed. That information includes nested values,
+captured closure environments, and the sending context, so the outer
+payload label alone is insufficient. Unlike the two-coordinate relation
+tested by \literalcode{flowsTo}, the outgoing check concerns disclosure.
+For example, Alice-confidential data requires a destination whose
+confidentiality assumption implies Alice. A public confidentiality
+assumption does not suffice. This determines where the data may be
+disclosed; it does not determine which integrity claims the sender will
+accept from that host later.
+
+When a message arrives, the receiver makes its own check before retaining
+the source's claimed labels. Here $T$ is the receiver's trust assignment
+for the source, and $L$ is the incoming claim. The check requires both:
+\[
+ (S_T\Rightarrow S_L)\ \land\ (I_T\Rightarrow I_L).
+\]
+The first conjunct checks confidentiality coverage, and the second checks
+whether the source's assumed integrity supports the claimed integrity.
+For example, a source may be trusted to handle Alice-confidential
+information without being trusted to make an Alice-integrity claim.
+The confidentiality test can then pass while the integrity test fails.
+Both tests use the \emph{receiver's} trustmap entry for the source. The
+source's own trustmap cannot grant it this permission, and the two ends
+of a connection need not assign each other the same trust.
+
+\subsection{Quarantine of unsupported claims}
+\label{sec:quarantine}
+An incoming claim may be well formed but unsupported by the receiver's
+trust assignment. If it is non-corrupt, the receiver quarantines it:
+the claim is given a name in a separate namespace associated with the
+source node and this ingress session. The session is fresh for the
+arrival, so an unsupported remote name does not acquire the meaning of
+an existing local principal.
+
+Quarantine applies only to non-corrupt claims. A message containing a
+corrupt claim is dropped. Malformed labels and labels belonging to a
+different runtime model are rejected during wire decoding.
+
+The receiver creates both the session and its authority. It makes that
+authority available as message metadata, which the handler can match as
+described in Section~\ref{sec:mailboxes}. A sender cannot obtain this
+receiver-local authority by choosing a matching tag. Quarantine thus
+allows the arrival to be handled without validating its assertions or
+strengthening its integrity.
+
+A return to the recorded source can restore the quarantined labels under
+the session's authorization. That permission is tied to the source: it
+does not authorize forwarding the value to another node or saving it in
+local persistence. The protocol preserves this source-and-session
+association rather than replacing every incoming label by its meet with
+the trust label.
+
+\subsection{Remote code and failure}
+If we know of a node identifier, we can spawn a thread on that node. Remote spawning is 
+disabled by default, and needs the flag {\verb|--rspawn=true|} to be enabled.
+%
+To spawn a process on a remote node, the \code{spawn} takes a tuple of arguments,
+where the first parameter is the string corresponding to the node identifier of the remote machine.
+The call has the form \literalcode{spawn (nodeName, fn () => expression)}.
+The receiving runtime must allow remote spawning through its configuration.
+A closure transports captured data and capabilities as well as code, so
+the remote-spawn path checks serialization and incoming claims. Giving
+remote code an authority-bearing environment is a capability transfer.
+
+A successful local flow check establishes permission for the operation,
+while lookup, connectivity, remote policy, and remote execution can still
+fail independently. Application protocols should specify replies and
+timeout behavior to account for these failures. The local
+\literalcode{send} interface supplies no uniform recovery contract for them.
+
+With the optional third argument in \literalcode{send (pid, value, auth)},
+the runtime combines the supplied authority with the destination's trust
+assignment for this send's outgoing check. The argument currently accepts
+a general authority, although quarantine return is one use. The precise general
+release contract is under review; this guide's ordinary network example
+uses the two-argument form.
+
+After disclosure, enforcement depends on the admitted host honoring its
+assumed policy. An administrator able to copy plaintext outside the runtime
+is outside this protection, regardless of the host's network identity,
+matching principal names, or a successful runtime check.
+
+\subsection{Mobile values and trust updates}
+The node component of a process identifier is available through
+\literalcode{node pid}. A program can use it when selecting a destination
+or changing its local trust assignment. This identity locates the process; the trust needed
+for disclosure and incoming claims remains a separate local assignment.
+
+Ordinary Troupe closures can travel with their captured values. Host-local
+descriptors, builtin function values, runtime service functions, and sandbox
+resumptions cannot be serialized as ordinary mobile functions. Capturing
+one inside a closure does not remove that restriction. Referenced libraries,
+program modules, and native implementations must be available to the
+receiver. Transferring a closure does not install these dependencies.
+Section~\ref{sec:advanced-persistence} explains these serialization and
+linking distinctions in more detail.
+
+The operation \literalcode{raiseTrust (nodeName, auth, label)} changes the local trust assignment
+for a resolved node. It requires root authority, normal execution state,
+and a blocking label that flows to bottom. The selected model's authority
+combination operation combines the old assignment with \literalcode{label}.
+For DC, this operation conjoins both components. The resulting assignment
+therefore supports the confidentiality and integrity assumptions of both
+the old and the supplied assignment. This is the authority-combination
+operation, not the data join that disjoins integrity. The update adds
+trust; the interface has no corresponding revocation operation. Like the
+original trustmap entry, the result records the local host's assumption
+about its peer, rather than a certificate issued by that peer.

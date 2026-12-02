@@ -1,0 +1,820 @@
+% Public stateful and security interfaces. Source inventory:
+% editorial/builtin-inventory.tsv.
+\subsection{Labels and authority}
+\label{sec:reference-label-operations}
+These operations inspect labels or construct labels and authority values.
+The distinction between a label and a held capability is explained in
+Section~\ref{sec:downgrading}. Labels use the model selected for the runtime;
+Section~\ref{sec:dlm} describes the DLM prototype.
+
+As elsewhere in this reference, a tuple is one argument. Invalid argument
+shapes or types normally produce an error in the calling thread. Dynamic
+argument checks can raise the blocking label, even when the operation
+subsequently fails. Result labels also retain the dependencies of ordinary
+function evaluation.
+
+\subsubsection{\code{authority}}
+
+\begin{description}
+    \item [Description] The authority argument implicitly provided to the top-level function of the main program.
+The accessibility of this argument follows the standard lexical scoping rules. In particular, closures received over the network carry over the (potentially attenuated) authority captured at their originating nodes, subject to the network boundary checks.
+    \item [Arguments] None; this is a lexically scoped value, not a function. Imported modules receive no implicit \literalcode{authority} binding and must take any authority they need as an argument.
+\end{description}
+
+\subsubsection{\code{raisedTo}}
+\begin{description}
+    \item [Description] Raises the level of a value. Observe that this expression uses the infix syntax.
+    \item [Arguments] An expression of any type and a level.
+    \item [Returns] The same value with its existing level joined with the provided level, including the dependencies of the operation. This operation cannot lower a classification.
+    \item [Example usage] \literalcode{42 raisedTo `<alice;#null-integrity>`}
+\end{description}
+
+This is an infix language expression, not a function value.
+
+\subsubsection{\code{levelOf}}
+\begin{description}
+\item[Description] Obtain a value's outer value label.
+\item[Arguments] A value \literalcode{v}, as in \literalcode{levelOf v}.
+\item[Returns] A label value describing \literalcode{v}'s outer classification.
+The returned label value is itself classified by the join of the observed
+label and the current PC. This operation does not obtain the type label or
+combine the labels of nested contents.
+\item[Failure behavior] No authority is required, and no restriction is
+placed on the type of \literalcode{v}.
+\end{description}
+
+\subsubsection{\code{flowsTo}}
+\begin{description}
+\item[Description] Compare two labels using the information-flow order
+of Section~\ref{sec:flow}.
+\item[Arguments] A pair \literalcode{(source, target)} of label values.
+\item[Returns] True when \literalcode{source} flows to \literalcode{target},
+and false otherwise. The result carries the labels on the two operands.
+The call neither relabels data nor supplies authority for a rejected flow.
+\item[Failure behavior] A non-label operand or a tuple of the wrong size
+is an error.
+\end{description}
+
+\subsubsection{\code{newlabel}}
+\begin{description}
+\item[Description] Construct a label using a fresh generated principal name.
+\item[Arguments] Unit, as in \literalcode{newlabel ()}.
+\item[Returns] A label value in the selected model, classified at the
+current PC. Under DC, the fresh name appears in both confidentiality and
+integrity, as in a singleton tagset. Creating the label grants no authority
+for its principal.
+\item[Failure behavior] An argument other than unit is an error.
+\end{description}
+
+\subsubsection{\code{attenuate}}
+\begin{description}
+    \item [Description] Returns the attenuated authority. 
+    \item [Arguments] A tuple \literalcode{(auth, label)} of a held authority and the requested authority bound.
+    \item [Returns] A value of authority type.
+    \item [Failure behavior] An insufficient held authority produces null authority. An invalid target form is an error. Section~\ref{sec:downgrading} describes the selected label model's authority order.
+\end{description}
+
+The result carries PC together with the labels on the tuple, authority,
+and requested bound. Attenuation does not relabel an existing value.
+
+\subsubsection{\code{coalesce}}
+\begin{description}
+\item[Description] Combine the authority held in two capabilities.
+\item[Arguments] A pair \literalcode{(auth1, auth2)} of authority values.
+\item[Returns] An authority that combines the two capabilities according
+to the selected model. For DC, both authority components are conjoined.
+The result carries the join of PC, the argument tuple's label, and the
+labels on both authority operands. This differs from a data-label join,
+which disjoins the integrity components.
+\item[Failure behavior] A non-authority operand or a tuple of the wrong
+size is an error. Labels describing principals cannot replace capabilities.
+\end{description}
+
+\subsection{Value and type-label downgrading}
+\label{sec:reference-value-downgrades}
+Each operation in this group takes one triple
+\literalcode{(value, auth, target)}, where \literalcode{auth} is a held
+authority and \literalcode{target} is a label value. They return the same
+underlying value with revised outer labels. They do not traverse and
+relabel a tuple's elements, a record's fields, or a closure's environment.
+Sections~\ref{sec:downgrading} and~\ref{sec:nmifc} explain the authority,
+integrity-preservation, and nonmalleability conditions.
+
+The target need not be the exact label on the result. The result retains
+an occurrence floor formed from PC and the labels on the argument tuple,
+authority, and target operand. For a value downgrade, the new value label
+is the target joined with that floor. The new type label is the meet of
+the old type label and the target, also joined with the floor. For a
+type-only downgrade, the new type label is the target joined with the
+floor, and the value label joins that new type label with the old value
+label. Thus a type-only operation preserves all restrictions on the
+contents, although it can add dependencies to their label.
+
+Before deciding a downgrade, the runtime raises BL with the authority
+operand's label, the target operand's label, and the source label being
+checked. The source is the value label for an ordinary downgrade and the
+type label for a type-only downgrade. Failure therefore does not undo
+these dependencies. Incorrect argument types, a mismatch in the dimension
+that must be preserved, insufficient authority, or a failed dependency or
+enabled nonmalleability condition produces an error in the calling thread.
+The checks use PC and the labels on the authority and target operands.
+
+\begin{samepage}
+\subsubsection{\code{declassify}}
+\begin{description}
+    \item [Description] Declassifies an expression.
+    \item [Arguments] A triple of the form $(\mathit{expr}, \code{authority}, \code{\ell} )$, where $\mathit{expr}$ is the expression to be declassified, $\code{authority}$ is the authority to use for declassification, and \code{\ell} is the target level of declassification.
+    \item [Returns] The original value with the requested confidentiality release, retaining its integrity and the dependencies required by the operand and control labels. Section~\ref{sec:downgrading} gives the complete rule. 
+    \item [Failure behavior] Crashes if the authority, dependency, or enabled nonmalleability checks reject the declassification.
+\end{description}
+\end{samepage}
+
+\subsubsection{\code{endorse}}
+\begin{description}
+\item[Description] Change the integrity component of a value's label.
+\item[Arguments] \literalcode{(value, auth, target)}.
+\item[Returns] The value with the requested integrity change and the
+result-label dependencies described above. The target's confidentiality
+component must be semantically equal to the source confidentiality.
+\item[Failure behavior] The common downgrade checks apply. Transparent
+endorsement is required when nonmalleability enforcement is enabled.
+\end{description}
+
+\subsubsection{\code{downgrade}}
+\begin{description}
+\item[Description] Change confidentiality and integrity together.
+\item[Arguments] \literalcode{(value, auth, target)}.
+\item[Returns] The value with both components changed under the common
+result-label rule.
+\item[Failure behavior] The common downgrade checks apply to both
+dimensions. Root authority alone does not bypass the enabled
+nonmalleability checks.
+\end{description}
+
+\subsubsection{\code{declassifyType}}
+\begin{description}
+\item[Description] Change confidentiality in the type label.
+\item[Arguments] \literalcode{(value, auth, target)}.
+\item[Returns] The value with its type label changed under the type-only
+rule above. The target must preserve the type label's integrity component.
+The contents retain their previous restrictions.
+\item[Failure behavior] The common downgrade checks apply to the type
+label, including robust declassification when enabled.
+\end{description}
+
+\subsubsection{\code{endorseType}}
+\begin{description}
+\item[Description] Change integrity in the type label.
+\item[Arguments] \literalcode{(value, auth, target)}.
+\item[Returns] The value with its type label changed under the type-only
+rule. The target must preserve the type label's confidentiality component.
+\item[Failure behavior] The common downgrade checks apply to the type
+label, including transparent endorsement when enabled.
+\end{description}
+
+\subsubsection{\code{downgradeType}}
+\par\begingroup\edef\guideEntryParskip{\the\parskip}%
+\parfillskip=0pt\noindent
+\begin{minipage}{\linewidth}\parfillskip=\guideOriginalParfill
+\parskip=\guideEntryParskip
+\begin{description}
+\item[Description] Change both components of the type label.
+\item[Arguments] \literalcode{(value, auth, target)}.
+\item[Returns] The value with a revised type label and its contents'
+restrictions retained under the type-only rule.
+\item[Failure behavior] The common downgrade checks apply to both
+dimensions of the type label.
+\end{description}
+None of these operations lowers the thread's blocking label. A separate
+progress downgrade is needed when its conditions permit one.
+\end{minipage}\par\endgroup
+
+\subsection{Blocking-label downgrading}
+\label{sec:reference-blocking-downgrades}
+These operations change BL and return unit. They do not relabel values
+already held by the thread. The forms ending in \literalcode{to} accept an
+explicit target; the other forms use the whole current PC as their target.
+Section~\ref{sec:progress} explains their use.
+
+In every case, PC and the label on the authority value must flow to the
+target. The authority must permit the change, and the selected model's
+enabled downgrade checks must accept it. A single-dimension operation also
+requires the other component of BL to agree with the corresponding target
+component. Incorrect arguments or failure of any of these conditions
+produces a thread error.
+
+\subsubsection{\code{blockdecl} and \code{blockdeclto}}
+\begin{description}
+\item[Description] Change the confidentiality component of BL while
+preserving its integrity.
+\item[Arguments] An authority for \literalcode{blockdecl auth}; a pair
+\literalcode{(auth, target)} for \literalcode{blockdeclto}.
+\item[Returns] Unit. On success BL is the target.
+\item[Failure behavior] The common blocking-downgrade checks apply.
+For \literalcode{blockdeclto}, the label on the target operand must also
+flow to the requested target. That operand label is joined into BL before
+the checks, including on failure.
+\end{description}
+
+\subsubsection{\code{blockendorse} and \code{blockendorseto}}
+\begin{description}
+\item[Description] Change the integrity component of BL while preserving
+its confidentiality.
+\item[Arguments] The call to \literalcode{blockendorse} takes an authority.
+The explicit form \literalcode{blockendorseto} takes the pair
+\literalcode{(auth, target)}.
+\item[Returns] Unit. The plain form sets BL to the target PC. The explicit
+form joins the target operand's own label with the requested target, so
+BL can remain above that target.
+\item[Failure behavior] The common blocking-downgrade checks apply.
+The explicit form joins the target operand's label into BL before checking
+and includes it in the nonmalleability context.
+\end{description}
+
+\subsubsection{\code{blockdown} and \code{blockdownto}}
+\begin{description}
+\item[Description] Change both confidentiality and integrity in BL.
+\item[Arguments] An authority for \literalcode{blockdown auth}; a pair
+\literalcode{(auth, target)} for \literalcode{blockdownto}.
+\item[Returns] Unit. The plain form sets BL to PC; the explicit form sets
+it to the join of the target and the target operand's label.
+\item[Failure behavior] The common blocking-downgrade checks apply to both
+dimensions. The explicit form records the target operand's label in BL
+before the checks and includes it in the nonmalleability context.
+\end{description}
+
+\subsection{Adversary observation}
+\label{sec:reference-adversary}
+\subsubsection{\code{adv}}
+\begin{description}
+    \item [Description] Simulate sending a value to an adversary at level \literalcode{NULL}. This function is introduced as a 
+    pedagogical convenience as it removes the necessity to set up a network process when explaining explicit and implicit information flows.
+    \item [Arguments] A value to pass to the adversary.
+    \item [Returns] Unit.
+    \item [Failure behavior] Crashes the current process if the join of the provided value's deep label and the blocking label does not flow to \literalcode{NULL}. This operation is available only in local mode and requires normal execution state.
+    \item [Example usage] \literalcode{adv 42}.
+\end{description}
+
+\subsection{Processes and messaging}
+\label{sec:reference-processes}
+\subsubsection{\code{self}}
+\begin{description}
+    \item [Description] Returns the current process identifier.
+    \item [Arguments] Unit.
+    \item [Returns] The value of process identifier type.
+    \item [Example usage] \textcode{print (self\ ())}
+\end{description}
+
+The returned identifier retains its classification and the current PC.
+Unit is the conventional argument; the current implementation ignores
+its value.
+
+\subsubsection{\code{spawn}}
+\begin{description}
+    \item [Description] Spawns a new process locally or remotely.  
+    \item [Arguments] Either a tuple of the form \code{ (nodeid, f )} of a node identifier (as a string) and a function 
+or one argument of the type function. 
+Note that the function must be of the form \code{fn () => e}, i.e., it must take just one unit argument.
+    \item [Returns] The process identifier of the newly spawned process.
+    \item [Blocking behavior] Blocks until the new process is created.
+    \item [Example usage] \textcode{ print (self (), spawn(fn () => print\ (self()))) }
+
+\end{description}
+
+Spawning requires normal execution state. The new local thread inherits
+the caller's control and blocking labels. Remote spawning additionally
+requires the destination's disclosure check to accept the serialized
+closure, including its captured values; the returned identifier is also
+subject to the incoming trust checks of Section~\ref{sec:network}.
+
+\subsubsection{\code{send}}
+\begin{description}
+    \item [Description] Sends a message to a process.
+    \item [Arguments] A tuple of the form $(\mathit{pid}, v)$ where the $\mathit{pid}$ is the process identifier 
+of the recipient process, and $v$ is the value to send.
+    \item [Returns] Unit.
+    \item [Failure behavior] Crashes the current process if the node hosting the recipient process is untrusted to receive $v$.
+A local send does not cross a node trust boundary, because the enforcing runtime is the same. Both forms still check their arguments and execution state; local receipt also follows the mailbox rules.
+    \item [Blocking behavior] Asynchronous.
+\end{description}
+The operation also accepts \literalcode{(pid, value, auth)}, with a held
+authority as its third component. For a remote send, the runtime combines
+that authority with the recipient's trust for this send's disclosure
+check; it does not change the stored trust assignment. Quarantine relay
+is one use of this form, as described in Section~\ref{sec:quarantine}.
+Asynchronous sending does not provide an acknowledgement that the
+recipient has handled the message.
+
+\subsubsection{\code{sleep}}
+
+\begin{description}
+    \item [Description] Suspends the execution of the current thread for a specified duration of time.  
+    \item [Arguments] One argument of type number that specifies the sleep time in milliseconds.
+    \item [Returns] Unit.
+    \item [Example usage] \code{sleep\ 100}
+\end{description}
+
+The duration's label contributes to BL. Host timer scheduling can delay
+the resumption, so the duration is not a deadline by which the thread is
+guaranteed to run. A non-number argument is an error.
+
+\subsection{Node identities, names, and trust}
+\label{sec:reference-nodes}
+\subsubsection{\code{node}}
+\begin{description}
+    \item [Description] Returns node identifier of a process.
+    \item [Arguments] Process identifier.
+    \item [Returns] String containing a node identifier.
+\end{description}
+The result incorporates the process identifier's label and the current program-counter label. A process without a node identifier yields the string \literalcode{"<null>"}.
+
+\subsubsection{\code{register}}
+\begin{description}
+    \item [Description] Registers the process under a name.
+    \item [Arguments] A tuple of the form $(\mathit{str}, \mathit{pid}, \mathit{authority})$, where $\mathit{str}$ is the name under
+which the process is to be registered, $\mathit{pid}$ is the process identifier, and 
+$\mathit{authority}$ is the root authority value.
+    \item [Returns] Unit.
+    \item [Blocking behavior] Synchronous. 
+    \item [Failure behavior] Crashes if the provided authority is not root authority, or if the blocking level is not $\bot$.
+    \item [Example usage]\textcode{register ("auctionServer", self(), authority)}
+\end{description}
+
+Note that this is a privileged operation with system-wide consequences.
+Registration changes the local node's registry and requires normal execution state.
+
+\begin{samepage}
+\subsubsection{\code{whereis}}
+
+\begin{description}
+    \item [Description] Looks up a registered process on a local or remote node.
+    \item [Arguments] A tuple of the form $(\mathit{nodeid}, \mathit{name})$ where $\mathit{nodeid}$ is the string representing the p2p-identifier of the node, and $\mathit{name}$ is the name of the process registered at that node.
+    \item [Returns] The process identifier registered under that name. 
+    \item [Blocking behavior] Synchronous. 
+    \item [Failure behavior] Crashes if the join of the program counter level and the labels on $\mathit{nodeid}$ and $\mathit{name}$ does not flow to the trust level of the node. A remote reply is also subject to the incoming boundary checks.
+    \item [Example usage] See the distributed examples in Section~\ref{sec:network}.
+\end{description}
+\end{samepage}
+
+The call requires normal execution state. The node and name operands
+contribute to BL. This lookup uses the full information-flow order shown
+above, rather than the disclosure-only remote-send rule. The current
+interface supplies no option value for a missing name: in particular, a
+missing local entry leaves the lookup without a returned value. Programs
+should register a service before attempting to look it up.
+
+\subsubsection{\code{raiseTrust}}
+\begin{description}
+    \item [Description] Dynamically raise the trust level of a node.
+    \item [Arguments] A triple of a node identifier, root-level authority, and the intended trust level.
+    \item [Returns] Unit.
+    \item [Failure behavior] Fails if the argument type is invalid. Fails if the authority argument is not root authority.
+ Fails if the blocking level is not $\bot$.
+    \item [Example usage] \literalcode{raiseTrust ("@alicescomputer", authority, `<alice;alice>`)}
+\end{description}
+Note that the root authority is required because this is a privileged operation with system-wide consequences.
+The operation requires normal execution state. The new trust assignment
+combines the current and requested trust using the selected model's
+\literalcode{coalesce} operation. Both assignments therefore contribute
+to the result; the requested trust does not simply replace the old entry.
+This authority combination differs from a data-flow join.
+
+\subsection{Message selection and receive regions}
+\label{sec:reference-receive-regions}
+The region interfaces authorize and delimit observations of a mailbox.
+Their ordering and occurrence conditions are described in
+Section~\ref{sec:mailboxes}. All operations in this group require normal
+execution state. A receive waits until an eligible message matches one
+of its handlers; an empty handler list blocks indefinitely. Pattern and
+guard evaluation is confined, but errors in the selected handler body
+have their ordinary behavior.
+
+\subsubsection{\code{receive}}
+\begin{description}
+    \item [Description] Picks a message from the mailbox.
+    \item [Arguments] A list of \emph{handler functions} (cf. Section~\ref{sec:mailboxes}).
+    \item [Returns] The value returned by the body of the matching handler.
+\end{description}
+Only messages whose presence label matches the current PC are considered
+by this point receive. The handlers then determine which of those
+messages to select. Section~\ref{sec:mailboxes} describes matching,
+clearance, and receive-region checks.
+
+\subsubsection{\code{rcv}}
+\begin{description}
+    \item [Description] Picks a message from the mailbox with pre-filtering the levels of the messages.
+    \item [Arguments] A triple of the form $(\ell_{\mathit{lo}}, \ell_{\mathit{hi}}, \mathit{hs})$ where $\mathit{hs}$ is the list of handlers, $\ell_{\mathit{lo}}$ is the lower bound on the \emph{presence label} of the messages, and 
+$\ell_{\mathit{hi}}$ is the upper bound on the \emph{presence label} of the messages in the mailbox.
+    \item [Returns] The value returned by the body of the matching handler.
+\end{description}
+The active receive region must admit the requested interval. This first
+filter selects messages by presence label; inspecting a selected message's
+payload can introduce further dependencies. Section~\ref{sec:mailboxes}
+explains the two steps and their checks.
+
+\subsubsection{\code{rcvp}}
+\begin{description}
+\item[Description] Select and consume a message at an explicit presence
+label. This is a point receive, equivalent to \literalcode{rcv (level, level, handlers)}.
+\item[Arguments] A pair \literalcode{(level, handlers)}, where
+\literalcode{level} is a label and \literalcode{handlers} is a list of
+handler functions written using \literalcode{hn}.
+\item[Returns] The selected handler body's result, with the dependencies
+introduced by selection, consumption, and execution of that body.
+\item[Blocking behavior] Wait until an eligible message matches a handler.
+An empty handler list blocks indefinitely.
+\item[Failure behavior] The call requires normal execution state and is
+subject to the same active-region and occurrence checks as \literalcode{rcv}.
+The presence label must be equivalent to the chosen point; a matching
+payload alone is insufficient. Pattern and guard evaluation is confined;
+a trapped unsuccessful match proceeds to another handler or message.
+Errors in the selected handler body retain their ordinary behavior.
+\end{description}
+
+\subsubsection{\code{enableRangedReceive}}
+\begin{description}
+\item[Description] Open a receive region with the supplied lower and upper
+bounds, nested inside any existing region.
+\item[Arguments] A triple \literalcode{(lo, hi, auth)} of two labels and
+an authority.
+\item[Returns] The pair \literalcode{(ok, capability)}. The Boolean
+records whether the region passes the model's checks for mailbox
+downgrading, certifying it for a later close. Both components and the outer pair carry PC, the operand
+labels, and the labels on the enclosing region's bounds.
+\item[Effects] The region opens whether \literalcode{ok} is true or false.
+Its bounds contribute to the active mailbox range. BL incorporates the
+labels on the two bounds and the authority operand.
+\item[Failure behavior] The call requires normal execution state and
+correct argument types. Insufficient authority or a rejected certification
+returns false rather than undoing the open. Such an uncertified region
+cannot subsequently be closed using its capability and prevents enclosing
+regions from closing first.
+\end{description}
+
+\subsubsection{\code{disableRangedReceive}}
+\begin{description}
+\item[Description] Close the region represented by a capability and
+restore the mailbox range saved by its open.
+\item[Arguments] The capability returned by \literalcode{enableRangedReceive}.
+No separate authority argument is supplied.
+\item[Returns] Unit. The close does not lower BL or relabel received values.
+\item[Failure behavior] The call requires normal execution state, a
+certified capability, and the most recently opened region. The join of
+current PC and the capability's label must flow both to the PC recorded
+at the open and to that region's lower bound. An uncertified, already
+closed, or out-of-order capability is rejected. BL absorbs the capability's
+label before the close checks.
+\end{description}
+
+\subsection{Guarded evaluation and sandboxing}
+\label{sec:reference-confinement}
+\subsubsection{\code{guard}}
+\begin{description}
+\item[Description] Attempt a computation under an observation bound,
+returning a supplied default if guarded evaluation fails.
+\item[Arguments] A triple \literalcode{(function, limit, default)}.
+The first component is called with unit, the second is a label, and the
+third can be any value. All components are evaluated before the guard is
+installed; the default is not invoked as a function.
+\item[Returns] The function's result if accepted, otherwise the already
+evaluated default. The effective bound includes the caller's prior
+control and blocking dependencies and the function and limit operand
+labels; a low requested limit does not remove existing dependencies.
+\item[Failure behavior] Invalid arguments fail before guarded evaluation.
+During it, a trapped runtime error, a prohibited operation, or an
+observation or result above the effective bound returns the default and
+restores the recorded entry control state. Arbitrary host exceptions and
+external effects are outside this recovery mechanism. The call has no
+time limit. Section~\ref{sec:guard} gives the exact checks and confinement
+limitations.
+\end{description}
+
+\subsubsection{\code{sandbox}} 
+\begin{description}
+    \item [Description] Execute a function in a sandbox for a fixed duration of time.
+    \item [Arguments] A tuple of the form $(\mathit{t}, f)$, where $t$ is the timeout duration in milliseconds, and $f$ is the function
+of the form $\code{fn () => e}$ that is executed in the sandbox. A sandboxed process is restricted: ordinary standard I/O, sending, receiving, and spawning are rejected. The confinement limits, including persistence and native effects, are described in Section~\ref{sec:sandbox}. 
+    \item [Returns] A tuple \literalcode{(0, value)} on successful completion, \literalcode{(1, ())} after a trapped error, or \literalcode{(2, resume)} on timeout. A resumption accepts another duration and returns a status pair with the same interpretation.
+    \item [Blocking behavior] Synchronous. The execution of the process always takes at least duration $\mathit{t}$, even if the sandboxed process successfully finishes before that.
+    \item [Failure behavior] Trapped errors inside the sandbox are reported through its status. Errors in argument evaluation, invalid arguments, and arbitrary host exceptions are not covered by that status protocol.
+    \item [Example usage] \textcode{sandbox (1000, fn () => 1 + ()  )}
+    \item [Implementation notes] The timer uses the host event loop. It is not a hard processor-time or wall-clock bound, and the operation supplies no memory bound.
+\end{description}
+
+\subsection{Standard streams and input}
+\label{sec:reference-stdio}
+The input operations below and the output and channel operations in
+Section~\ref{sec:reference-output} require normal execution state. Each read,
+write, or channel change must pass the standard-I/O channel check. The
+check joins BL into PC and accounts for the labels on the operands and,
+for rendered output, the contents observed during rendering. Failure is
+an information-flow error in the calling thread. The channel is shared
+by the runtime's threads and initially has the configured standard-I/O
+label, defaulting to ROOT. Section~\ref{sec:advanced-io} explains the policy.
+
+\subsubsection{\code{stdin}, \code{stdout}, and \code{stderr}}
+\begin{description}
+\item[Description] Descriptor values for the host's standard input,
+standard output, and standard error streams.
+\item[Arguments] None. These are values, not functions to call.
+\item[Use] Pass \literalcode{stdin} to an input operation and
+\literalcode{stdout} or \literalcode{stderr} to an output operation.
+They are available to imported modules as well as main programs.
+\item[Restrictions] A descriptor supplies no authority. It is local to
+the host and cannot be serialized as ordinary mobile data. Obtaining the
+descriptor itself performs no I/O; the consuming operation checks its use.
+\end{description}
+
+\begin{samepage}
+\subsubsection{\code{inputLine}}
+\begin{description}
+\item[Description] Reads a line from the console.
+\item[Arguments] Unit.
+\item[Returns] String value.
+\item[Blocking behavior] Synchronous. The calling thread waits if no input line is buffered. The line and the resulting blocking label incorporate the input classification selected for the read. The default standard-I/O policy is \literalcode{ROOT}; it can be configured as described in Section~\ref{sec:advanced-io}.
+\end{description}
+
+The call requires normal execution state and the standard-I/O channel
+check. It is the console form of \literalcode{freadln stdin}, including
+that operation's pending-read and end-of-input behavior. Unit is the
+conventional argument; the current implementation does not inspect its
+value.
+\end{samepage}
+
+\subsubsection{\code{freadln}}
+\begin{description}
+\item[Description] Consume one line from standard input.
+\item[Arguments] The descriptor \literalcode{stdin}.
+\item[Returns] A string classified by the channel label recorded when
+the read was requested, together with the current control dependency.
+BL incorporates that recorded input classification. Later channel changes
+do not reclassify a pending read.
+\item[Blocking behavior] Return a buffered line if one is available;
+otherwise wait. Each line is delivered to one requesting thread.
+\item[Failure behavior] A different descriptor, invalid type, or rejected
+channel effect is an error. End-of-input does not produce an option or
+other distinguished result; a pending read need not finish when input
+closes.
+\end{description}
+
+\subsubsection{\code{freadlnAtLevel}}
+\begin{description}
+\item[Description] Read a line at a chosen label. The standard-I/O
+channel policy is unchanged.
+\item[Arguments] A triple \literalcode{(stdin, auth, label)}. The authority
+must be root, and the startup standard-I/O label must act for
+\literalcode{label} under the authority relation.
+\item[Returns] A string classified with the requested label and the
+current control dependency. BL incorporates the requested label.
+\item[Blocking behavior] As for \literalcode{freadln}; the requested label
+is retained while the read waits.
+\item[Failure behavior] Invalid arguments, a non-root authority, a label
+outside the startup authority bound, or a rejected channel effect causes
+an error. The consumption check uses the current channel policy and the
+labels on the tuple, descriptor, authority, and target operands. The same
+end-of-input limitation as \literalcode{freadln} applies.
+\end{description}
+
+\subsection{Standard output and channel policy}
+\label{sec:reference-output}
+The channel checks described in Section~\ref{sec:reference-stdio} also
+apply to output and to changes of the channel policy.
+
+\begin{samepage}
+\subsubsection{\code{fwrite} and \code{fwriteln}}
+\begin{description}
+\item[Description] Write a string to standard output or standard error.
+\item[Arguments] A pair \literalcode{(descriptor, text)}, where the
+descriptor is \literalcode{stdout} or \literalcode{stderr}, and
+\literalcode{text} is a string.
+\item[Returns] Unit. The operation \literalcode{fwrite} adds no newline;
+\literalcode{fwriteln} appends one newline.
+\item[Failure behavior] An input descriptor, other invalid argument, or
+rejected output-channel check causes an error. Host write failures are
+not returned as a language-level result value.
+\end{description}
+\end{samepage}
+
+\subsubsection{\code{fwritelnWithLabels}}
+\begin{description}
+\item[Description] Render a value with its security-label annotations and
+write the rendering followed by a newline.
+\item[Arguments] A pair \literalcode{(descriptor, value)}, using
+\literalcode{stdout} or \literalcode{stderr}.
+\item[Returns] Unit. The value need not be a string.
+\item[Failure behavior] Invalid descriptors or a failed output-channel
+check cause an error. Rendering nested contents contributes their labels
+to the check; requesting annotated output grants no extra disclosure
+permission. Host write failures are not returned as a result value.
+\end{description}
+
+\subsubsection{\code{print}}
+\begin{description}
+    \item [Description] Prints a value on the console omitting its security types.
+    \item [Arguments] A value of any type.
+    \item [Returns] Unit.
+    \item [Example usage] \code{print\ "Hello, world"}
+\end{description}
+Output is subject to the standard-I/O channel policy described in Section~\ref{sec:advanced-io}; printing an aggregate also observes its displayed contents.
+
+\subsubsection{\code{printWithLabels}}
+\begin{description}
+    \item [Description] Prints a value on the console including its security types.
+    \item [Arguments] A value of any type.
+    \item [Returns] Unit.
+    \item [Example usage] \code{printWithLabels\ "Hello, world"}
+\end{description}
+The standard-I/O policy also applies when the output includes security types.
+
+\subsubsection{\code{printString}}
+\begin{description}
+\item[Description] Write a string followed by a newline to standard output.
+\item[Arguments] One string, as in \literalcode{printString text}.
+\item[Returns] Unit.
+\item[Failure behavior] A non-string argument or a rejected output-channel
+check causes an error. Host write failures are not returned as a result
+value.
+\end{description}
+
+\subsubsection{\code{setStdioLevel}}
+\begin{description}
+\item[Description] Change the standard-I/O channel policy for all threads
+in this runtime.
+\item[Arguments] A pair \literalcode{(auth, label)} of root authority and
+the requested channel label.
+\item[Returns] Unit. Future reads use the new classification, and later
+channel effects are checked against the new policy. Earlier pending reads
+keep the classification recorded when they were requested.
+\item[Failure behavior] The startup channel label must act for the target;
+this startup bound remains fixed after changes. Invalid arguments,
+non-root authority, or a failed channel-effect check causes an error.
+The change is checked against the policy in force before the update,
+including the labels of the tuple, authority, and target operands.
+\end{description}
+
+\subsection{Program arguments, time, and identifiers}
+\label{sec:reference-program-environment}
+\subsubsection{\code{getCliArgs}}
+\begin{description}
+\item[Description] Obtain the program arguments supplied to the runtime.
+On Node these are the arguments after the command-line separator
+\literalcode{--}, rather than the runtime options.
+\item[Arguments] Root authority, as in \literalcode{getCliArgs authority}.
+\item[Returns] A list of strings. Both the outer list and its elements
+are classified at ROOT. The list is empty when no program arguments
+were supplied.
+\item[Failure behavior] The call requires normal execution state and root
+authority. An invalid or non-root authority is rejected.
+\end{description}
+
+\subsubsection{\code{getTime}}
+\begin{description}
+    \item [Description] Obtains current Unix timestamp, in milliseconds since the Unix epoch.
+    \item [Arguments] Unit.
+    \item [Returns] Number. 
+    \item [Example usage] \textcode{getTime()}
+\end{description}
+The operation requires normal execution state. The result carries the current program-counter label.
+
+\subsubsection{\code{getNanoTime}}
+\begin{description}
+\item[Description] Read the host's monotonic clock in nanosecond units.
+Its origin is arbitrary; it is not a Unix timestamp.
+\item[Arguments] Unit.
+\item[Returns] A bigint classified at the current PC. Differences between
+readings from the same clock can measure elapsed time. The unit does not
+guarantee nanosecond resolution: the browser derives its count from its
+own lower-resolution clock, and readings may repeat.
+\item[Failure behavior] An argument other than unit is an error. A host
+must supply a clock implementation. Unlike \literalcode{getTime}, this
+builtin has no explicit normal-state check in the current implementation;
+the enclosing guard or sandbox rules still apply.
+\end{description}
+
+\subsubsection{\code{mkuuid}}
+\par\begingroup\edef\guideEntryParskip{\the\parskip}%
+\parfillskip=0pt\noindent
+\begin{minipage}{\linewidth}\parfillskip=\guideOriginalParfill
+\parskip=\guideEntryParskip
+\begin{description}
+    \item [Description] Generates a random string.
+    \item [Arguments] Unit.
+    \item [Returns] A newly generated string.
+    \item [Example usage] \textcode{print (mkuuid\ ())}
+\end{description}
+The generated string is a UUID. The result carries the current program-counter label.
+\end{minipage}\par\endgroup
+
+\subsection{Thread completion and termination signals}
+\label{sec:reference-termination}
+\subsubsection{\code{monitorlocal}}
+\begin{description}
+\item[Description] Register the calling thread for a local worker's
+termination notification.
+\item[Arguments] A process identifier.
+\item[Returns] A fresh string reference identifying the registration.
+The call joins the PID's label into PC, and the reference carries that PC.
+\item[Effects] If the process is alive in this local scheduler, its later
+termination sends this message to the caller's mailbox:
+\begin{verbatim}
+("DONE", reference, pid, reason)
+\end{verbatim} Normal completion uses reason \literalcode{0}; a
+reported thread error uses \literalcode{(1, errorKind)}. The notification
+includes the worker's blocking dependency.
+\item[Failure behavior] Invalid arguments and confined execution are
+rejected. If no live process is found in the local scheduler, the call
+still returns a reference but produces no immediate notification. It does
+not monitor failures of remote nodes. Section~\ref{sec:thread-completion}
+describes registration order and notification selection.
+\end{description}
+
+\subsubsection{\code{trapSigterm}}
+\begin{description}
+\item[Description] Arrange for a local thread to receive termination
+requests as messages instead of immediately taking the host's default action.
+\item[Arguments] A pair \literalcode{(auth, pid)} of root authority and a
+local process identifier. A new registration replaces the old one.
+\item[Returns] Unit. Registration joins the tuple and operand labels into PC.
+\item[Effects] On Node, each delivered SIGTERM sends the bare string
+\literalcode{"SIGTERM"} to the live recipient, with both payload and
+presence classified at ROOT. If no live recipient remains when the signal
+arrives, default termination is restored. The browser accepts registration
+but has no corresponding signal to deliver.
+\item[Failure behavior] The call requires normal execution state, root
+authority, and a local PID. Invalid or remote PIDs are rejected. Signal
+handling runs on the host event loop and can be delayed by computation.
+Section~\ref{sec:thread-completion} explains the receive requirements.
+\end{description}
+
+\begin{samepage}
+\subsubsection{\code{untrapSigterm}}
+\begin{description}
+\item[Description] Remove the termination-signal recipient and restore
+the host's default signal behavior.
+\item[Arguments] Root authority.
+\item[Returns] Unit, including when no trap was installed.
+\item[Failure behavior] Confined execution, a non-authority value, or
+non-root authority is rejected. This operation does not terminate a
+thread by itself.
+\end{description}
+\end{samepage}
+
+\subsubsection{\code{exit}}
+\begin{description}
+    \item [Description] Exits the Troupe runtime.
+    \item [Arguments] A tuple \code{(authority, exitCode)}. The authority must be root authority, and the exit code must be a number. The operation requires normal execution state.
+    \item [Returns] Nothing
+    \item [Example usage] \textcode{exit(authority, 0)}
+\end{description}
+
+\subsection{Persistence}
+\label{sec:reference-persistence}
+Persistence stores values and their classifications. It does not preserve
+a running thread, mailbox, open region, or monitoring registration.
+Section~\ref{sec:advanced-persistence} explains serialization, dependency
+linking, and trust in the store.
+
+\subsubsection{\code{save}}
+\begin{description}
+\item[Description] Serialize a value into the host's persistence store,
+replacing any entry with the same name.
+\item[Arguments] A triple \literalcode{(auth, name, value)} with root
+authority and a string name. On Node, the name \literalcode{"records"}
+selects \literalcode{./out/saved.records.persist.json}, relative to the
+working directory. The \literalcode{out} directory must already exist.
+\item[Returns] Unit after the ordinary Node write. A browser save queues
+its write; returning does not establish that the asynchronous write has
+completed. A following restore waits for that queue.
+\item[Labels] The tuple label contributes to PC, which contributes to the
+serialized value. Nested classifications and captured values are preserved.
+\item[Failure behavior] Invalid tuple shape, non-root authority,
+nonserializable values, or quarantined labels are rejected. Quarantine
+checking includes nested and captured contents, label values, authorities,
+and the serialization context. Host storage failures do not produce a
+language-level result value; asynchronous browser write failures are
+reported through host diagnostics.
+\end{description}
+The current \literalcode{save} implementation does not validate the name
+component as a string before constructing its path. Programs should use
+a string name rather than rely on host conversion of other values.
+
+\subsubsection{\code{restore}}
+\begin{description}
+\item[Description] Read and reconstruct a named saved value.
+\item[Arguments] A string name; no authority argument is required.
+\item[Returns] The saved value with its stored classifications, retaining
+the calling control dependency. Local decoding uses ROOT trust, so the
+store's contents, including saved code and authority, are trusted input.
+\item[Blocking behavior] Suspend the calling thread until reading,
+decoding, and dependency linking finish.
+\item[Failure behavior] A non-string name is an error. Missing or unreadable
+storage, invalid JSON, rejected serialized data, or unavailable code
+dependencies are reported as errors in the suspended thread. They are
+not returned as \literalcode{ERR} values.
+\end{description}
+The persistence format does not encrypt or authenticate the stored data.
+Neither operation uses the standard-I/O channel policy, and their current
+entry points lack the explicit confined-state rejection of standard I/O.
+A guard or sandbox therefore supplies no general confinement guarantee
+for persistence effects. Use these operations from ordinary application
+code with a trusted store.

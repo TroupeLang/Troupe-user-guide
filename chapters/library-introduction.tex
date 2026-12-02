@@ -1,0 +1,28 @@
+\section{Standard library}
+\label{sec:library}
+The standard library provides modules for common tasks such as processing
+lists, parsing text, and working with files. These modules are written in
+Troupe; some call native services declared with \literalcode{require}. Their
+Troupe code is subject to the same information-flow checks as the program
+that calls it. Importing a module grants no authority. The sections on host
+services describe the policies enforced by their native operations.
+
+Modules are imported using the declarations described in
+Section~\ref{sec:imports}. The following reference groups the modules by
+purpose and describes all their exported values. Each entry gives the
+arguments an operation expects, the result it returns, and any conditions
+on its use.
+
+Most reference entries omit the module prefix. Qualified imports distinguish names
+exported by more than one module. An application such as
+\literalcode{f x y} supplies two curried arguments; \literalcode{f (x, y)} supplies one
+tuple. These conventions are part of each operation's interface and are
+not interchangeable.
+
+A lookup can report absence by returning \literalcode{NONE}. An operation that
+also explains a failure can return \literalcode{ERR diagnostic}. A program
+matching these constructors must import \literalcode{Option} or
+\literalcode{Outcome} explicitly, because importing a library does not make
+its dependencies' constructors available. These values represent failures
+handled by the operation; other runtime failures and monitor checks retain
+their ordinary behavior.

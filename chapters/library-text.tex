@@ -1,0 +1,115 @@
+\section{Strings, bytes, and hashing}
+\label{sec:library-text}
+\subsection{String}
+The string operations use UTF-16 code units for lengths and indices. Some
+Unicode characters are encoded by two code units, called a surrogate pair,
+and therefore occupy two positions. Troupe represents characters as
+strings rather than as a separate type; the character-oriented functions
+below generally pass strings containing one code unit.
+\begin{description}
+\item[\literalcode{maxSize}, \literalcode{size s}.]
+The library's declared size bound is the signed 32-bit maximum;
+the operation \literalcode{size} returns the actual length. The constant does not promise that
+the host can allocate a string of that size.
+\item[\literalcode{substring (s, i, j)}.]
+Extract the half-open interval from \literalcode{i} to \literalcode{j}. The host
+substring operation clamps indices to the string and swaps reversed endpoints.
+\item[\literalcode{sub (s, i)}, \literalcode{subCode (s, i)}.]
+Return the code-unit string or its numeric code. An integral out-of-range
+index returns the empty string or zero, respectively.
+\item[\literalcode{str c}, \literalcode{strCode n}.]
+The function \literalcode{str} is the identity. The function \literalcode{strCode} constructs a string
+from an integral Unicode code point; invalid code points fail. When the
+character needs a surrogate pair, the result has two code units, so it is not a general inverse
+of one \literalcode{subCode} call.
+\item[\literalcode{concat xs}, \literalcode{concatWith separator xs}.]
+Join strings, without or with a separator. The function \literalcode{implode} is
+an alias for \literalcode{concat}. The function \literalcode{implodeCode} applies
+\literalcode{strCode} to each element and joins the resulting strings.
+\item[\literalcode{explode s}.]
+Return the constituent one-code-unit strings. This can split a surrogate
+pair and does not divide the string into user-perceived characters
+(graphemes).
+\item[\literalcode{translate f s}, \literalcode{map f s}.]
+Apply \literalcode{f} to each code-unit string from left to right and concatenate
+the results. The names denote the same operation; a result of \literalcode{f}
+may contain zero, one, or several code units.
+\item[\literalcode{repeat n s}.]
+Repeat the string an integral number of times. Nonpositive counts produce
+the empty string; the helper assumes integrality without checking it.
+\item[\literalcode{padLeft width c s}, \literalcode{padRight width c s}.]
+The width must be an integer. If the string is shorter, add
+\literalcode{width - size s} copies of \literalcode{c} on the indicated side.
+A string already that wide is unchanged. A one-code-unit padding string
+therefore gives exactly the requested width when padding is needed.
+\item[\literalcode{startsWith prefix s}, \literalcode{endsWith suffix s}.]
+Test a literal prefix or suffix.
+\item[\literalcode{indexOf needle s}.]
+Find the first match. Return its offset in \literalcode{SOME}, or return
+\literalcode{NONE} if no match exists. An empty needle matches at zero.
+\item[\literalcode{split separator s}.]
+Split at nonoverlapping occurrences. Adjacent separators preserve empty
+fields; an empty separator returns \literalcode{[s]}.
+\item[\literalcode{lines s}, \literalcode{unlines xs}.]
+Split on newline or join with newline. Joining does not add an extra
+trailing newline; splitting the empty string yields \literalcode{[""]}.
+\item[\literalcode{trim s}.]
+Remove leading and trailing space, tab, newline, and carriage return.
+Other Unicode whitespace is not included in this predicate.
+\end{description}
+
+\subsection{BytesAndZips}
+Compressed data and other byte sequences are represented as byte strings,
+with one code unit in the range 0--255 for each byte. Such a string need
+not encode text. The \literalcode{BytesAndZips} module can compress UTF-8 text
+into this representation and convert arbitrary byte strings to Base64
+for transport as text.
+\begin{description}
+\item[\literalcode{gzip text}.]
+Encode text as UTF-8 and compress it, returning a byte string.
+\item[\literalcode{gunzip bytes}.]
+Return \literalcode{OK text} after decompression and UTF-8 decoding, or
+\literalcode{ERR {reason}} for malformed gzip, invalid decoded UTF-8, or output
+exceeding the runtime's decompression bound.
+\item[\literalcode{base64Encode bytes}.]
+Encode a byte string as Base64 text.
+\item[\literalcode{base64Decode text}.]
+Return an outcome containing the decoded byte string. Invalid Base64
+produces \literalcode{ERR {reason}}; whitespace is ignored.
+\end{description}
+Passing a non-byte string where bytes are required is a calling error.
+Likewise, text with an unpaired surrogate cannot be UTF-8 encoded by these
+operations. Such failures are not converted into ordinary data-error
+outcomes. For composition, \literalcode{base64Encode (gzip text)} produces text
+suitable for transport; decode Base64 before decompressing the result.
+
+\subsection{Hash}
+Hash functions associate values with numeric results for use in collections.
+Different values can have the same hash, so a collection must still compare
+the keys when their hashes agree. The functions are intended for collection
+lookup and do not provide cryptographic commitments or authentication.
+\begin{description}
+\item[\literalcode{hashString s}.]
+Compute a polynomial rolling hash over string code units.
+\item[\literalcode{hashMultiplyShift i bits}.]
+Compute a multiply-and-shift numeric hash; the requested width is capped at 31,
+and a negative width returns zero.
+\item[\literalcode{hashInt i}.]
+Use the multiply-and-shift operation at its 31-bit setting.
+\item[\literalcode{hashNumber x}.]
+Use the integral hash for an integral number, otherwise hash its string
+representation.
+\item[\literalcode{hashList xs}.]
+Combine element hashes with type tags and position-dependent weights.
+\item[\literalcode{hash value}.]
+Dispatch to the number, string, or list case. Other values use the general
+string representation as the hash input. The result therefore depends on
+how that representation prints the value.
+\end{description}
+
+A hash supplied to \literalcode{HashMap} or \literalcode{HashSet} must give equal results
+for equal keys. Record equality disregards field insertion order, whereas
+the printed form used by the generic fallback can reflect it. The fallback
+therefore fails this requirement for some records, and lists containing
+such values inherit the limitation. Collections with these keys require a
+hash consistent with their equality.

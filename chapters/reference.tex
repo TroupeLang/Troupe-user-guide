@@ -1,0 +1,32 @@
+\section{Language reference}
+\label{sec:reference}
+The following entries describe the built-in operations available to
+Troupe programs without an import. They are grouped by purpose. Functions
+provided by the standard library are described separately in
+Part~\ref{part:library}; several library functions offer convenient
+interfaces to the primitives listed here.
+
+Each entry gives the argument form, result, and relevant conditions on
+use. When an entry specifies a tuple, the tuple is one argument containing
+several components. For example, the argument of \literalcode{declassify}
+contains the value, authority, and target label. The entries for
+\literalcode{authority} and \literalcode{raisedTo} describe a lexical
+binding and an expression form, respectively, rather than ordinary
+built-in function calls.
+
+The compiler also recognizes names used by generated code, the receive
+protocol, diagnostics, and implementation tests. Appendix~\ref{sec:builtins-internal}
+documents those interfaces, including their limitations and known defects.
+Their separate placement describes how they are used; it does not introduce
+another runtime restriction on which names a program can call. JavaScript
+helpers used only by generated code are identified through their implementation
+sources in that appendix.
+
+\input{chapters/builtins-values.tex}
+\input{chapters/builtins-stateful.tex}
+
+\subsection{Compiler and runtime configuration}
+The compiler and runtime also accept options when they are invoked.
+Part~\ref{part:tools} describes those options, their defaults, and the
+configuration files they use. They configure compilation and the host
+runtime; they are not functions called by a Troupe program.

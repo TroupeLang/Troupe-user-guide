@@ -1,0 +1,200 @@
+Troupe user-guide coverage audit — 2 December 2026
+
+Basis: current lexer/parser, compiler option parser, ambient builtins, Node
+option parser and consumers, feature documentation, existing fixtures, and
+the previous guide's tracked source. Source inspection only during the
+parent thread's performance-measurement window. An omission from the old
+guide does not establish when the implementation feature was added.
+
+AGREED ORGANIZATION
+I. Core language: essentials -> DC -> monitor/downgrading -> mailboxes ->
+   networking -> advanced facilities -> detailed language mechanisms -> short DLM.
+II. Standard library: full reference grouped by purpose.
+III. Compiler and runtime reference: options, modes, outputs, configuration.
+Reference appendices: core operations, source notation, reproducibility.
+
+GAPS FOUND AND ADDRESSED IN THE SOURCE DRAFT
+Records: construction, shorthand, persistent extension/update, projection,
+  exact/open/nested patterns. Core language, not library reference.
+Syntactic variants: datatype syntax, payloads, type parameters, recursive
+  groups, constructors as functions, dynamic payload checking limitations,
+  tagged-tuple representation, structural equality, matching plain tuples,
+  printing distinction, normalized identity, imported constructors/skew.
+Operators: user-defined symbolic functions, fixity, imported/exported fixity,
+  prefix/partial application, actual precedence and associativity.
+Modules: qualified/selective/aliased imports, explicit exports, relative
+  resolution, mandatory dependency pins, loaded-table sharing, authority.
+Native requirements: require native syntax, manifests versus host services,
+  availability and mobile-code dependencies; no implicit grant of authority.
+Other basic syntax: mutually recursive functions, tuple index projection,
+  literal-pattern restrictions, lexical and numeric/string spellings.
+Advanced core: guard bounds/fallback, sandbox status and resumptions, thread
+  completion/errors, monitorlocal notifications, host exit and SIGTERM,
+  standard descriptors and channel checks, persistence and serializability.
+Networking: dynamic trust assignment, node extraction, mobile-value limits.
+Standard library: all 36 distributed .trp modules inventoried; APIs separated
+  from primitives. IfcUtil operations are documented only as library helpers.
+Compiler/runtime: every declared option inventoried from actual parsers,
+  defaults and meaningful combinations checked against consumers.
+
+IMPORTANT OLDER MATERIAL TO RETAIN CORRECTLY
+Mutually recursive fun/and and runtime type errors were described in the
+old guide and must not disappear during modernization. Its sandbox Boolean
+interface is obsolete: current statuses are 0, 1, and 2, the last carrying
+a resumption. Old mailbox-clearance and confidentiality-only explanations
+must not be carried forward as current semantics.
+
+EARLIER VALIDATION (2 December 2026; before prose restoration)
+- Native compiler, runtime, runtime service and libraries built successfully.
+- 51 local listing fixtures passed 204 existing golden cases: optimized and
+  unoptimized, both color modes. Two network listings passed the existing
+  basic-echo group with and without a relay. Initial sandbox network binding
+  was denied; the authorized rerun passed. Both reports are retained.
+- 240 built artifact hashes and 278 source hashes stayed unchanged throughout
+  the listing checks; see build/artifact-snapshots.json.
+- CLI fixes passed 7 existing-suite Node tests and 12 targeted golden cases.
+- Original presentation restored after the user's explicit instruction to
+  preserve it exactly. prelude.tex and defs.tex are byte-identical to 49676d2;
+  main.tex differs only for current date and content/import/table support.
+  Alternative layout experiments are retired.
+- The earlier content-only revision preserved all 53 fixture source identities
+  and their validated hashes. Excerpts fit the original fixed-column/no-wrap
+  settings; complete fixtures remain the units checked by existing harnesses.
+- Two DLM fixtures had obsolete extrema printer spellings in four golden
+  references. Only these spellings were corrected; 8 targeted cases passed,
+  followed by the complete listing validation above.
+
+REMAINING EDITORIAL / IMPLEMENTATION REVIEW
+- Review diagnostics/internal operations (adv, cert, ladv, mkSecret and the
+  underscore-prefixed runtime hooks) before treating them as stable public APIs.
+  Their presence in the compiler whitelist alone is not a public API promise.
+- The primitive appendix is an index of explained operations, not yet an
+  automatically verified inventory of every ambient builtin.
+
+IMPLEMENTATION FOLLOW-UP
+The user authorized fixing the two concrete CLI discrepancies discovered here:
+--persist must take its historical output path, and --showStack must affect
+reported diagnostics. Those fixes and tests live in Troupe itself, not solely
+in manual prose. Tests remain in the existing node:test suite.
+
+Additional source-derived implementation concerns (not execution-verified):
+- Time.dayOfWeek can return negative weekdays; negative-year addMonths has
+  an extra floor adjustment. Date validators do not establish integrality.
+- Sexp atom scanning can fail to advance on unquoted NUL.
+- Html URL checking is a narrow literal-prefix filter; SVG omits that filter.
+- Vector.update lacks uniform bounds checking; StencilVector.get assumes
+  membership rather than checking it.
+- HashMap requires a consistent 32-bit hash domain; unequal numbers with the
+  same 32-bit representation may never separate in its trie. Generic Hash.hash
+  does not guarantee equality consistency for record keys because rendering
+  can retain insertion order while record equality ignores it.
+- Json can parse numeric overflow to a non-finite value and print non-JSON
+  numeric text; Template's numeric scanner accepts multiple decimal points.
+- SimpleFiles and explicit save/restore lack the confinement checks of stdio.
+  File writes do not implement ordinary stdio sink checks; restore trusts the
+  store at ROOT. Do not infer a storage security theorem from these interfaces.
+- assertDeclassificationAllowed currently has no callers; a state flag alone
+  is not evidence that every downgrade primitive enforces that restriction.
+- sandbox's timer reads $r.$t.bl rather than the captured thread's bl, requiring
+  concurrent-thread classification review before a stronger claim.
+These findings need focused existing-harness reproductions and implementation
+work; the guide draft describes actual limits without calling them verified
+exploits or silently promising intended behavior.
+
+PRIMARY EVIDENCE
+compiler/src/{Lexer.x,Parser.y,OpReassoc.hs,SynVarFolding.hs,SynVarHash.hs,
+  Core.hs,ProcessImports.hs,BaseFunctions.hs}; compiler/app/Main.hs;
+rt/src/{EqualityChecker.mts,RawTuple.mts,Record.mts,Thread.mts,Scheduler.mts,
+  TroupeCliArgs.mts,serialize.mts,deserialize.mts,loadLibsAsync.mts};
+rt/src/builtins/{receive,sandbox,stdio,persist,monitor,signals,raiseTrust}.mts;
+rt/src/hosts/node/cliArgs.mts; rt/src/ffi/node/{simplefiles,tty}.mts;
+lib/*.trp; docs/{OPERATORS,VARIANTS,MODULES,FFI,LABELMODELS}.md;
+existing tests/rt/pos, tests/rt/neg, tests/cmp and tests/lib fixtures.
+
+PREREQUISITE AND PRESENTATION REVISION
+User approved a prerequisite-led progression on 2 December 2026. Containers
+precede destructuring; functions precede constructor functions; imports precede
+imported constructor examples; concurrency precedes message-protocol examples.
+Detailed fixity, declaration identity, module builds, and native requirements
+follow the principal security/concurrency progression. Syntactic-variant equality
+remains in the introductory account. Diagnostic annotations follow monitor
+concepts; operand and progress dependencies precede nonmalleability formulas.
+Every example was audited for constructs introduced too late.
+
+The original style is authoritative, including comment weight/color, frames,
+background, fixed source columns, no line numbers, heading rules/case, margins,
+paragraph spacing, link treatment, title, and page furniture. Do not introduce
+new layout candidates or substitute fonts. Adapt content/excerpt selection to
+this presentation. Preserve the original separate mathematical code and textcode
+macros; new literal handling delegates to textcode without replacing its font.
+
+FINAL RESTORATION CHECK (2 December 2026)
+The 89-page original-style edition builds without overfull boxes, missing
+characters, or unresolved references. The inherited No author warning remains.
+An independent comparison confirms original title/footnote, font families,
+headings, paragraph spacing, margins, link treatment, and listing presentation.
+Literal punctuation is grouped to prevent font ligatures from changing --, >>,
+or << tokens; compound => is not broken. This preserves the original font.
+Compact imported excerpts keep their caption and source attribution together.
+All 38 partial selections were checked against actual source and surrounding
+explanations. The runnable fixture set remains 53 and every source hash matches
+its previous successful existing-harness validation. No runtime tests were
+repeated for these document-only changes.
+
+AUTHOR-PROSE RESTORATION AND ITS VALIDATION
+The original manual is the prose baseline. Suitable explanations are restored
+as narrative units; obsolete semantics are corrected without rewriting the
+surrounding author text. Detailed range/exclusion records are in the three
+original-*-restoration.txt files. Publication-reading.txt distinguishes one
+complete paper from selected readings of other originals and the bibliography
+inventory; it does not claim that all publications were read.
+
+Eight additional existing golden fixtures recover the original examples.
+The current manifest contains 61 unique fixture paths: 59 local files and two
+network sources. All 236 local cases passed in the existing golden harness;
+basic-echo passed with and without a relay. No new harness or fixture was made.
+The 65 imported listings have unique resolved anchors and an appendix source
+index; source paths no longer clutter captions. String spaces are ordinary
+spaces by the user's explicit request. Original prelude/defs remain unchanged.
+
+The delivered restoration edition has 104 pages. Visual review covered the
+whole document and enlarged changed passages/listings/index pages. The final
+build has no overfull boxes, missing glyphs, or unresolved references. The only
+LaTeX warning is the inherited title without an author declaration. The PDF
+hash and check summary are recorded in build/restoration-verification.json.
+
+SUBSEQUENT WHOLE-MANUSCRIPT PROSE REVIEW
+The author's OCaml primer in Compilers/tiger/compilers-course-doc was read
+as a second manual exemplar. The following review covers the whole manuscript,
+including standard-library and compiler/runtime-reference prose. It preserves
+the suitable original passages restored above while revising the explanations
+added during the overhaul. See editorial/close-prose-review.txt for the scope.
+The prior 104-page PDF and restoration-verification.json describe the preceding
+edition; the close-layout build and review record describe the later PDF.
+
+TROUPE 2 BETA AND COMPLETE BUILTIN REFERENCE
+The title identifies Troupe 2 (Beta); dated manual editions replace semantic
+version bookkeeping. Both fields are defined once in main.tex. The date
+identifies an edition of the manual, not a runtime compatibility promise.
+
+The compiler vocabulary was checked against the assembled runtime: all 107
+names are accounted for, including 106 runtime bindings and the compiler-only
+authority argument. The user's chosen arrangement keeps 87 application names
+in the language reference and 20 compiler, implementation, diagnostic, and
+test interfaces in a separate appendix. Application entries are grouped by
+purpose; suitable original descriptions are retained within those groups.
+The authority binding and raisedTo expression are described as such rather
+than incorrectly counted as two more ambient function names.
+
+editorial/builtin-inventory.tsv maps every recognized name to implementation
+source and a documentation target. builtin-source-audit.txt records confirmed
+defects in _getSystemProcess and _setFailureRate. The value and stateful review
+notes record further interface distinctions and the limits of the source
+review. This documentation task does not fix runtime implementations or claim
+new test execution. In particular, the recordExtend label asymmetry is not
+reported as a demonstrated security violation, and consumeWithAuthority is
+not claimed equivalent to receive-region certification under nonmalleability.
+
+The final beta-reference build/verification records belong to this edition.
+Earlier restoration and close-layout records remain historical evidence for
+the corresponding PDFs. All imported listing selections are retained.

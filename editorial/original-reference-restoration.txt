@@ -1,0 +1,201 @@
+Original-author restoration audit
+=================================
+Base: /private/tmp/troupe-guide-original-body.tex
+Stage: /private/tmp/troupe-guide-edit/chapters
+Scope: advanced*.tex, compiler-options.tex, runtime-options.tex, reference.tex,
+       lexical-reference.tex, reproducibility.tex.
+
+The original author text takes precedence over the earlier stylistic pass.
+Original description blocks were extracted directly, not paraphrased from
+memory. The reference now restores 24 detailed entries. Existing new label,
+mailbox, compiler, runtime, persistence, lifecycle and sandbox contracts are
+retained. Imported listing commands, source paths and ranges are unchanged.
+No runtime code, harness, test, font or page-style changes; no builds/tests run
+by this agent for this task.
+
+Restored ranges and corrections
+------------------------------
+772–774: Original headings Language reference / Built-in expressions restored.
+
+776–784 adv: Original description/arguments/return structure restored. Correct
+NULL for the old confidentiality-only empty/bottom adversary. Failure tests
+join(BL, value.deepLabel) <= NULL; local-only and normal-state requirements
+added. Original doubled "as as" corrected. Old tag-label example converted
+to the DC spelling. Evidence: rt/src/builtins/adv.mts:53–73.
+
+786–792 attenuate: Original description/return restored. Corrected argument
+from a single authority to (authority, label); removed original erroneous
+assertion that a root-to-Alice example necessarily errors. Insufficient held
+authority returns null authority; invalid target forms error. Evidence:
+builtins/attenuate.mts, levels/DCLabels/model.mts:44–48,
+levels/DLM/model.mts:94–96,190–191.
+
+795–801 authority: Original lexical-scoping explanation retained, with
+"expressions" narrowed to closures carrying captured authority, and explicit
+network-boundary qualification. Described as a binding, not a nullary
+function. Added no implicit authority binding in modules. Evidence:
+compiler/src/CaseElimination.hs:29ff; docs/MODULES.md:87–90,379–381;
+serialize.mts/deserialize.mts authority and closure cases.
+
+803–808 declassify: Original description and triple-argument explanation
+restored. Return/failure qualifications updated for integrity preservation,
+operand/control dependencies and enabled nonmalleability checks. Evidence:
+rt/src/downgrading.mts and the retained downgrading chapter. Original example
+809–823 omitted: old set-label syntax and a missing closing parenthesis;
+current imported declassification fixtures already appear in the chapter.
+
+826–832 exit: Original description/argument/return/example retained; root,
+numeric exit code and normal-state requirements added. Current fuller host
+termination scope remains in advanced-threads.tex.
+
+835–841 getTime: Entire original block restored; corrected typo "timestmap"
+and made milliseconds since Unix epoch explicit. Added PC result label and
+normal-state requirement. Evidence: builtins/getTime.mts:11–18.
+
+844–848 inputLine: Original description/arguments/return restored verbatim.
+849–854 replaced: default input is ROOT/channel policy, not unconditional TOP;
+reads incorporate selected input classification, and buffered reads may
+complete immediately. Old duplicated stdio helper reference and obsolete
+let-pini syntax omitted. Full current checks remain in advanced-io.tex.
+Evidence: builtins/stdio.mts.
+
+867–873 mkuuid: Original block restored verbatim, plus UUID and PC-label
+clarification. Evidence: builtins/mkuuid.mts; runtimeMonitored.mts:329–333.
+
+876–881 node: Original block restored verbatim, plus label propagation and
+"<null>" fallback. Evidence: builtins/nodeutil.mts:13–22.
+
+916–922 print / 925–931 printWithLabels: Original blocks restored verbatim.
+Added current channel-policy qualification/cross-reference. Evidence:
+builtins/stdio.mts. One added policy sentence shortened to remove an observed
+2.6pt overflow; original prose unchanged.
+
+934–943 raiseTrust: Original description/arguments/returns retained. Correct
+root authority instead of label-lattice top; retain bottom-BL condition.
+Convert old example label syntax to DC. Add normal-state condition and actual
+coalesce/authority-combination update rather than implying replacement or
+flow join. Original privileged-operation explanation retained, with "root"
+for "top-level". Evidence: builtins/raiseTrust.mts:15–49.
+
+957–963 random: Original block restored with explicit exclusive upper bound.
+Evidence: builtins/math.mts:10–13 (Math.random).
+
+969–974 receive: Original block restored; handler cross-reference updated to
+current mailbox chapter. Added point-presence and region/clearance context.
+Evidence: builtins/receive.mts; trp-rt/service.trp.
+
+976–988 register: Original description/arguments/returns/blocking/example
+and privileged-operation paragraph retained. Replace authority "top" with
+root; add local-registry scope and normal-state condition. Evidence:
+builtins/whereis.mts:34–64.
+
+991–997 rcv: Original description/return retained. Correct tuple order to
+(lo, hi, handlers), replace old "sender-level" by presence label, and add
+active-region admission/payload-label distinction. Evidence:
+builtins/receive.mts; trp-rt/service.trp; retained mailbox chapter.
+
+1000–1011 sandbox: Original description, duration/function arguments,
+minimum-duration explanation and example retained. Correct result from old
+Boolean pair to status 0/value, 1/unit, 2/resumption. Replace unconditional
+"always succeeds / all internal errors" with trapped-error scope; add host
+clock, memory and confinement limits. "Any I/O" changed to actual ordinary
+standard-I/O/send/receive/spawn checks, with cross-reference to the existing
+persistence/native-effect caveats. Evidence: builtins/sandbox.mts,
+SandboxStatus.mts, and advanced-evaluation.tex source review.
+
+1014–1020 self: Entire original block restored verbatim.
+1023–1033 send: Original description/arguments/returns/asynchronous behavior
+retained. Local-boundary rationale retained with required argument/state and
+mailbox qualifications; removed the misleading general statement that only
+remote sends fail. Added third quarantine-authority argument and explained
+that asynchronous send does not acknowledge handler completion. Evidence:
+builtins/send.mts; runtimeMonitored.mts; networking chapter.
+1036–1042 _setProcessDebuggingName: Entire original block restored verbatim.
+1046–1053 sleep: Entire original block restored verbatim.
+1057–1067 spawn: Entire original block restored verbatim. Current local and
+remote forms verified against builtins/spawn.mts and network chapter.
+
+1069–1075 raisedTo: Original description/arguments retained. Correct return
+to join with the existing classification, including dependencies; old
+set-label example converted to DC. It cannot lower a label.
+
+1078–1096 whereis: Original lookup/tuple/synchronous explanation retained,
+expanded to local as well as remote nodes. Correct returned object from
+"identifier of the node" to registered process identifier. Failure test
+includes node-id label and incoming response checks. Original fixed peer-ID
+example replaced by reference to imported network examples: it is not a
+current runnable fixture or known reachable endpoint. Evidence:
+builtins/whereis.mts:68–145.
+
+314–317 Debugging concurrent programs: Original opening sentence restored
+in reference.tex Runtime inspection. Original second sentence not restored:
+"no mechanism ... other than causing an error" is false today. debugMbox uses
+tidErrorStringRep, and Thread.showStackV2 explicitly prints Process Name.
+Replaced with diagnostic visibility and absence of a builtin returning the
+name as a Troupe value; no claim that diagnostic names cannot leak. Evidence:
+builtins/debugutils.mts:11–15, mailbox metadata; Thread.mts:521,1023–1024.
+The long primitive name is preceded by a line break to keep it within the
+original page width; all original opening-sentence words are retained.
+
+1101–1102 Installation: Original complete sentence "See the {\tt README}
+file provided with the installation." restored verbatim under Installation
+in reproducibility.tex. Added current docs/INSTALL.md and options reference.
+
+1128–1129: Original sentence permitting generated identity JSON via --id
+restored verbatim after current identity-format description in runtime-options.
+The following reference now points to the guide's configured network examples.
+Current --id/privKey/error contracts retained.
+
+Excluded obsolete material, and material assigned elsewhere
+----------------------------------------------------------
+237–245 handler constraints/desugaring: delegated to parent, which owns
+mailboxes/language. Existing blanket "may not invoke I/O" must be qualified
+for current explicit persistence/native-effect limitations. No duplicate
+handler exposition added to advanced evaluation.
+248–311 timeout/updateable-service explanations: parent owns concurrency;
+not copied into my unrelated reference/option chapters. Parent notified.
+
+858–864 lowermbox and 948–954 raisembox: not exposed by current compiler
+base-function list/runtime. Replaced protocol is already documented by
+region, enableRangedReceive/disableRangedReceive and point/ranged receive.
+Do not restore their old clearance-security claims.
+
+886–913 pinipop/pinipush/pinipushto: absent from current compiler base-function
+list and runtime builtins. Old string-capability signatures and pinipop()
+example are not current APIs. Current scoped pini and blocking downgrade
+operations retained in their tables and downgrading chapter.
+
+1103–1112: Original installation instructions are inside \if 0, so were not
+part of the original displayed manual. Not revived. Hard-coded Ubuntu 18.04
+link, artifact directory assumptions and old TROUPE setup are superseded by
+current INSTALL/README and explicit runtime root-discovery documentation.
+
+1117–1124: Do not revive the remote curl identity service or claim current
+identity JSON uses its old id/public/private fields. Current Node startup
+reads base64 protobuf privKey and derives identity; current tooling/harness
+is already documented. Old simple "identifier is hash of public key" is
+also not an accurate universal description of modern inline Ed25519 peer IDs.
+No network request to the old endpoint was made.
+1129–1130: Old optional Echo pointer replaced with existing tested network
+examples. Repository legacy examples/network/echo exists, but its Makefile
+refers to mixed obsolete p2p-tools/built/mkid.mjs and mkaliases.js paths; do
+not present that legacy setup as verified current instructions.
+
+No equivalent original text was found for the new advanced persistence,
+thread monitoring, guarded evaluation, full option inventories or lexical
+extensions. Those current chapters are retained without stylistic rewrites
+in this restoration pass. Compiler options and advanced*.tex themselves did
+not require edits; original sandbox/exit/I/O text is restored in the detailed
+builtin reference, where it appeared in the original manual.
+
+Validation
+----------
+Read-only source verification for changed signatures/checks as listed above.
+Lightweight TeX structure checks: matching environment counts and brace counts
+for all assigned chapters; all restored reference cross-references resolve
+to labels in staged source. These are source checks, not a TeX build.
+The 24 restored entries preserve original complete blocks where contracts
+remain valid. Existing tables remain as quick summaries of added IFC APIs.
+The generated source index hook \guidesourceindex and appendix mapping prose
+are retained. All listing source directives/ranges remain untouched.
+Parent owns compilation/layout review; no runtime runs/builds by this agent.

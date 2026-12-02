@@ -1,0 +1,124 @@
+Public stateful/security reference review — 2026-12-02
+
+Artifact
+  chapters/builtins-stateful.tex
+  58 named public interfaces in 52 entry headings, grouped into 12 labelled
+  subsections. Includes authority (lexical binding) and raisedTo (syntax),
+  explicitly distinguished from callable builtins. The durable source inventory
+  is editorial/builtin-inventory.tsv; no temporary audit path appears in the
+  permanent chapter.
+
+Scope and verification
+  Source-only review and authoring. No runtime/compiler modifications, builds,
+  tests, new fixtures, harnesses, dependencies, or rendering were performed.
+  Existing imported listing directives elsewhere were not touched. Static text
+  checks found 58 distinct names, balanced description/samepage environments,
+  labels for all twelve subsections, and no chapter cross-reference missing
+  from the staged TeX source. This does not establish TeX layout or runtime
+  correctness. Parent owns integration/build/rendering. Concurrent runtime/DLM
+  development means this is an implementation snapshot, not an API guarantee
+  or security theorem.
+
+Original prose
+  Copied the 22 retained original entries from the STAGED reference.tex, with
+  whole entry bodies and their following explanatory paragraphs: adv, attenuate,
+  authority, declassify, exit, getTime, inputLine, mkuuid, node, print,
+  printWithLabels, raiseTrust, receive, register, rcv, sandbox, self, send,
+  sleep, spawn, raisedTo, whereis. random belongs to builtins-values.tex;
+  _setProcessDebuggingName belongs to builtins-internal.tex. Root's corrected
+  adv and raisedTo examples are preserved. Redundant summary tables omitted.
+  Existing samepage wrappers around declassify/whereis retained.
+
+Changes/qualifications to those entries
+  - Added explicit binding/syntax distinction, operand-label result note for
+    attenuate, unit-convention versus ignored runtime argument for self and
+    inputLine, and sleep BL/timer behavior. These add source facts without
+    rewriting suitable original descriptions/examples.
+  - Replaced the send paragraph's quarantine-only wording: the third component
+    accepts any Authority and augments the recipient trust for this send; it
+    does not mutate the trust map. Quarantine relay is one use, not the argument
+    type. Evidence builtins/send.mts:8 and runtimeMonitored.mts:295-318.
+  - Added normal-state/local-inheritance and remote disclosure/ingress notes
+    to spawn. Evidence builtins/spawn.mts:18 and runtimeMonitored.mts:73-147.
+  - Confirmed whereis's full-flow comparison (not canSend); added operand BL
+    and missing local name limitation. Evidence builtins/whereis.mts:68-151.
+    Missing local lookup has no return branch; do not promise an option/error.
+  - Added shared receive blocking/normal-state/handler-failure behavior.
+    Evidence builtins/receive.mts:281-294 and trp-rt/service.trp:40-65.
+  - Fixed only obvious typography: duplicate space in inputLine and stray
+    punctuation after raiseTrust Failure behavior.
+
+Source coverage and consequential distinctions
+  Labels/authority:
+    builtins/levelops.mts:10-31, attenuate.mts:11-38, coalesce.mts:9-25;
+    runtimeMonitored.mts rt_mkLabel; Thread.mts:990-1013; Lval.mts constructors.
+    levelOf is outer value label, not deep/type label. fromSingleTag makes the
+    fresh DC principal occur in both components and grants no held authority.
+    coalesce combines capabilities, not data-flow joins.
+  Value/type downgrades:
+    builtins/declassify.mts:8-32; downgrading.mts:32-132; Asserts.mts.
+    All six operations take one triple. Documented occurrence floor and distinct
+    type-only/result-type rules, operand/source BL effects, coordinate preservation,
+    authority/dependency/enabled NMIFC checks. No root-authority bypass claim.
+  Progress downgrades:
+    builtins/blockinglabel.mts:10-50; Thread.mts:850-975.
+    Plain forms use whole PC. blockdeclto requires target operand label to flow
+    to target; blockendorseto/blockdownto retain it in result BL instead. All
+    explicit forms join target operand label into BL before checks.
+  Receive regions:
+    builtins/mboxclear.mts; Thread.mts:1065-1195; Mailbox state operations;
+    builtins/receive.mts and trp-rt/service.trp.
+    Uncertified open still changes the region and blocks later close. Close is
+    capability-only, LIFO, occurrence-bounded, does not lower BL. Presence versus
+    payload distinction retained; rcvp is a point, not a payload classifier.
+  Guard/sandbox:
+    builtins/receive.mts:232-278; existing core advanced-evaluation.tex;
+    builtins/sandbox.mts.
+    Default is already evaluated; effective bound contains prior dependencies.
+    Argument failures precede guard installation. No hard time/memory or generic
+    host/persistence confinement guarantee. Original sandbox entry retained.
+  I/O:
+    builtins/stdio.mts:39-54,101-115,163-165,178-325; StdIO host adapters.
+    Mutable runtime-wide policy, fixed startup authority ceiling, old-policy
+    effect checks, request-time read classification, each line delivered once,
+    no EOF result, descriptor values/local serialization restriction, newline
+    differences, rendered nested-label dependencies, root requirements.
+  Program arguments/time:
+    builtins/cliargs.mts:11-30; hosts/node/cliArgs.mts program separator;
+    builtins/getTime.mts:11-25; Clock.mts, hosts/node/clock.mts,
+    hosts/browser/clock.mts. getCliArgs list and elements ROOT; getNanoTime is
+    bigint arbitrary-origin monotonic clock and lacks getTime's normal-state
+    assertion; browser resolution caveat retained. Non-root authority rejected;
+    not all attenuate calls necessarily produce non-root authority.
+  Monitoring/signals:
+    builtins/monitor.mts:8-31; Thread.mts termination/monitor notifications;
+    builtins/signals.mts:162-204 and onSigterm delivery; node/browser signal hosts.
+    Local monitor is not remote failure detection and no-live registration
+    returns a reference without immediate notification. Signals are bare string
+    messages with ROOT presence/payload, replacement registration, fallback on
+    dead recipient, browser no-op delivery, event-loop latency.
+  Persistence:
+    builtins/persist.mts:37-152; runtimeMonitored.mts persist;
+    serialize.mts, deserialize.mts; hosts/node/persistStore.mts;
+    hosts/browser/persistStore.mts. Root required for save, not restore; save
+    name lacks explicit string validation; serialization context plus nested
+    data checked for quarantine; Node out directory must preexist; browser save
+    is queued, restore awaits queue; storage errors differ from language result
+    values; restore errors are delivered to suspended thread; store trusted as
+    ROOT, no encryption/authentication; no explicit confined-state rejection or
+    standard-I/O channel policy. Documented without a claim of persistence safety.
+  Original remaining entries rechecked:
+    builtins/adv.mts (deep label + BL; local and normal only), exit.mts,
+    mkuuid.mts, nodeutil.mts, self.mts, sleep.mts, raiseTrust.mts,
+    whereis.mts, spawn.mts; runtimeMonitored.mts send/lookup/spawn;
+    Thread.mts mkVal/mkCopy and labels. raiseTrust still uses coalesce and
+    BL <= BOT. Registry mutation privileged and local. No claim that save or
+    other legacy effects have all the normal-state checks of modern I/O.
+
+Integration notes
+  Root replaces reference.tex with orientation plus grouped inputs, so avoid
+  keeping the old entry section as well. New file has no whole section heading.
+  Values/internal agents own their respective inventories. The chapter's
+  source comment points only to editorial/builtin-inventory.tsv.
+  Potential inherited long example lines (spawn/register etc.) remain in their
+  original macros. Parent must inspect resulting layout; no typography changed.

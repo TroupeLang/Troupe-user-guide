@@ -1,0 +1,201 @@
+\section{DC confidentiality and integrity labels}
+\label{sec:dc}
+A program may need to keep an input confidential while also recording who
+can influence it. For example, an input can contain Alice's confidential
+information even when Bob is allowed to supply its contents. These are two
+different properties of the input.
+
+A DC label records both properties as a pair $L=\dc{S}{I}$. The
+confidentiality formula $S$ describes restrictions on disclosure, and the
+integrity formula $I$ describes the influence on which the value may depend.
+When the program computes with the input, the runtime propagates both
+components into the result. Section~\ref{sec:monitoring} explains how these labels appear
+in the final-result annotations.
+
+\subsection{Label syntax}
+A source literal is enclosed in backticks:
+\literalcode{`<alice;bob>`}. Here \literalcode{alice} is the confidentiality component
+and \literalcode{bob} the integrity component. Thus the literal describes
+the input in the example above. The names Alice and Bob denote
+\emph{principals} in the policy; their source spellings are normalized to
+lowercase. Using a principal's name in a label does not give the program that
+principal's authority. Nor does the name identify or authenticate a network
+node; network identities and trust assignments are described in
+Section~\ref{sec:network}.
+
+Components are positive formulas: \literalcode{&} is conjunction, \literalcode{|} is
+disjunction, and parentheses group subexpressions. Conjunction binds more
+tightly. There is no principal negation. For confidentiality, the formula
+\literalcode{alice & bob} requires both restrictions, whereas the formula
+\literalcode{alice | bob} allows either alternative. For integrity, the
+formula \literalcode{alice | bob} admits influence from either alternative; a computation
+depending on both kinds of input must account for both possible influences.
+The formulas describe the policy on the value. They do not assert that a
+cryptographic signature has been checked.
+
+The constant $\mathsf{true}$ denotes the empty conjunction, and the
+constant $\mathsf{false}$ denotes the impossible formula. In source, true is written
+\literalcode{#null-confidentiality} or \literalcode{#null-integrity}, according
+to the component. False is written \literalcode{#root-confidentiality} or
+\literalcode{#root-integrity}.
+Each constant occupies a whole component. The literal grammar excludes
+these constants as operands of \literalcode{&} or \literalcode{|}.
+
+For example, the label \literalcode{`<alice;#root-integrity>`} restricts disclosure to Alice's
+policy while retaining the strongest integrity component. The label
+\literalcode{`<;bob>`} instead describes public data carrying Bob's possible influence. Omitting a
+component selects its \emph{null} formula. Thus omission in the integrity
+position gives the weakest integrity component.
+
+\subsection{The information-flow relation}
+\label{sec:flow}
+When two levels are ordered we write
+$\ell_1 \sqsubseteq \ell_2$ to say that level $\ell_2$ is as restrictive
+as $\ell_1$. Information at the first level may be used where the second
+is permitted, without downgrading. The order is defined using logical
+implication: $P\Rightarrow Q$ means that every assignment satisfying
+$P$ also satisfies $Q$. For example, $\mathit{alice}\land\mathit{bob}\Rightarrow\mathit{alice}$,
+but $\mathit{alice}\Rightarrow\mathit{alice}\land\mathit{bob}$ does not hold. For DC:
+\[
+ \dc{S_1}{I_1}\flows\dc{S_2}{I_2}
+ \quad\Longleftrightarrow\quad
+ (S_2\Rightarrow S_1)\ \land\ (I_1\Rightarrow I_2).
+\]
+The confidentiality test points backwards: the destination must enforce at
+least the source's disclosure requirements. The integrity test points
+forwards: ordinary flow can weaken an integrity claim, but cannot strengthen
+it. For example, public high-integrity data can be used in an Alice-secret
+computation; Alice-secret data cannot be printed publicly merely because
+its integrity is high.
+
+For integrity, a claim of \literalcode{alice & bob} can be weakened to
+\literalcode{alice}, and a claim of \literalcode{alice} can be weakened
+to \literalcode{alice | bob}. Reversing either change would strengthen
+the claim and cannot be done by ordinary flow.
+
+The operation \literalcode{flowsTo (l1, l2)} returns the Boolean result of
+this test, leaving the labels unchanged. Label equality is semantic
+equality, equivalently flow in both directions. Reordering clauses
+therefore preserves equality. In the following example, the comparison
+assigned to \literalcode{x} tests a formula against itself. The comparison
+assigned to \literalcode{y} tests it against a formula whose Alice and Bob
+clauses are reordered in both coordinates. Both results are true. The excerpt shows the output
+statements following these comparisons.
+\guideexample[firstline=6,lastline=10,firstnumber=6]{tests/rt/pos/ifc/label-equality-dc.trp}{Both semantic-equality comparisons return true (excerpt).}
+
+\subsection{The four corner labels}
+\label{sec:corners}
+Taking each component to be either true or false gives four combinations.
+Their names distinguish the endpoints of the flow order from the labels
+that use the same formula in both components:
+\begin{center}
+\begin{tabularx}{\linewidth}{l l Y}
+\toprule
+Label & Coordinates & Meaning and legacy spelling \\
+\midrule
+Flow bottom $\bot$ & $\dc{\mathsf{true}}{\mathsf{false}}$ &
+Public, strongest integrity; \literalcode{`{}`} \\
+Flow top $\top$ & $\dc{\mathsf{false}}{\mathsf{true}}$ &
+Most restrictive confidentiality, weakest integrity; \literalcode{`{#TOP}`} \\
+NULL & $\dc{\mathsf{true}}{\mathsf{true}}$ &
+Public, weakest integrity; \literalcode{`<;>`} or \literalcode{`{#NULL}`} \\
+ROOT & $\dc{\mathsf{false}}{\mathsf{false}}$ &
+Strongest formulas in both coordinates; \literalcode{`{#ROOT}`} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The table distinguishes two choices for a public value.
+The empty DC literal \literalcode{`<;>`} denotes NULL, with public
+confidentiality and weakest integrity. Flow bottom instead pairs
+\literalcode{#null-confidentiality} with \literalcode{#root-integrity}.
+Both labels describe public information, but a value with NULL integrity
+cannot flow to a bottom-labeled target: that would strengthen its integrity
+claim. A target at NULL accepts arbitrary influence; a target at bottom
+requires strongest integrity.
+
+The labels ROOT and NULL also describe the strongest and weakest authority
+requests in Section~\ref{sec:downgrading}. An authority obtained from such a
+request is a capability value. Merely constructing the label does not
+construct that capability.
+
+\subsection{Join and meet}
+When a computation depends on two inputs, its result must retain the
+restrictions of both. The least label to which both input labels flow is
+their \emph{join}, or least upper bound:
+\[
+ L_1\join L_2
+ =\dc{S_1\land S_2}{I_1\lor I_2}.
+\]
+The conjunction in the confidentiality component retains both disclosure
+requirements. The disjunction in the integrity component records both
+possible sources of influence. For example, joining
+\literalcode{`<alice;alice>`} and \literalcode{`<bob;bob>`} produces
+\literalcode{`<alice & bob;alice | bob>`}.
+
+The greatest label that flows to both inputs is their \emph{meet}, or
+greatest lower bound:
+\[
+ L_1\meet L_2
+ =\dc{S_1\lor S_2}{I_1\land I_2}.
+\]
+The meet admits either confidentiality alternative and conjoins the
+integrity formulas. Computing this meet produces a label. Relabeling a value in that direction
+requires the appropriate downgrading operation and its checks; computing
+the meet alone leaves the value's dependencies intact.
+
+A labeled value can be created using Troupe's \textcode{raisedTo}
+primitive. Troupe's runtime propagates labels throughout the computation.
+The expression \literalcode{x raisedTo l} raises the value's classification by joining its
+existing label with \literalcode{l}. It cannot lower confidentiality or improve
+integrity. The resulting label can therefore be more restrictive than the
+literal appearing after \literalcode{raisedTo}.
+
+The following example shows how to create labeled values and how explicit dependencies are propagated.
+The bindings shown here classify three numeric inputs. The first,
+\literalcode{x}, has Alice's confidentiality restriction and strongest
+integrity. The second, \literalcode{y}, has Bob's confidentiality restriction
+and records Bob's possible influence. The third, \literalcode{z}, is public
+and has a compound integrity formula. Adding these values accumulates
+their confidentiality requirements by conjunction and their possible
+influences by disjunction. The complete program also binds a fourth input
+and returns the sum of all four.
+\guideexample[firstline=2,lastline=4,firstnumber=2]{tests/rt/pos/ifc/dc01.trp}{The inputs carry distinct confidentiality and integrity policies (excerpt).}
+
+\subsection{Tagset notation}
+Tags are abstract identifiers, e.g., \tag{alice}, \tag{bob}, \tag{secret},
+that specify confidentiality and integrity policies on data.
+In tagset notation, a security level is written as a set of tags, e.g.,
+\lev{\tag{alice}, \tag{bob}}, or
+\lev{\tag{alice, bob, charlie}}.
+The more tags there are in the level the more restrictive is the data.
+For example, the level
+\lev{\tag{alice, bob}} is less restrictive than
+\lev{\tag{alice, bob, charlie}}. The least restrictive level is the
+empty set level \lev{}.
+
+The legacy literal \literalcode{`{alice,bob}`} denotes
+\literalcode{`<alice & bob;alice | bob>`}. It affects \emph{both} dimensions.
+The single-name literal \literalcode{`{alice}`} denotes
+\literalcode{`<alice;alice>`}. The empty legacy literal is the special bottom
+case described above.
+
+A legacy tagset therefore changes integrity as well as confidentiality.
+Starting from bottom, an explicit \literalcode{#root-integrity} component
+preserves integrity while confidentiality is raised. This distinction
+also affects subsequent declassification: weakening integrity can make a
+release fail the robustness check even when its authority is sufficient.
+
+\subsection{Labels as values}
+Labels in \troupelang\ are first-class:
+a function can receive a label, compare it,
+and use it as an argument to \literalcode{raisedTo} or a receive operation.
+For example, a function can take a label argument and use it to classify
+each value it returns. Calls to \literalcode{newlabel ()} provide fresh labels
+when the program needs distinct names. Repeating a literal containing
+\literalcode{alice} instead refers to the same named principal.
+
+A value whose contents happen to be a label also has its own value and type
+labels. Choosing a target label based on secret or insufficient-integrity
+data creates a dependency just as choosing an ordinary number would.
+Section~\ref{sec:operand-labels} explains why this matters for downgrading.

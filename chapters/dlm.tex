@@ -1,0 +1,97 @@
+\section{The DLM prototype}
+\label{sec:dlm}
+The DLM prototype allows a policy to say who owns a restriction as well
+as who may read or influence the protected value. Ownership determines
+whose authority can relax that restriction. The prototype provides both
+confidentiality policies and integrity policies with this structure.
+
+A host runtime selects one model
+for all of its Troupe threads. The selection applies to one Node.js
+process or browser runtime worker, so individual threads cannot select
+different models.
+
+For a Node runtime, the following \literalcode{.labelmodel} file selects
+DLM when placed in the runtime's \emph{working directory}:
+\begin{verbatim}
+{"model":"dlm"}
+\end{verbatim}
+In the absence of this file, the runtime selects DC. Selection is fixed
+during initialization. The runtime's working directory can differ from
+the source file's directory; the test harness explicitly arranges the
+working directory for the DLM examples.
+
+\subsection{Owned policies}
+A DLM literal has an explicit tag inside backticks:
+\literalcode{`dlm{alice -> bob; alice <- bob}`}.
+The reader policy \literalcode{alice -> bob} is owned by Alice and permits Bob
+as a reader. The writer policy \literalcode{alice <- bob} records the corresponding
+Alice-owned writer restriction. Ownership and permission to read are
+different roles: Bob's reader permission does not grant Alice's release
+authority.
+
+A data-label join retains both confidentiality policies and both sets of
+possible writers. In the short collection syntax, semicolons separate owned
+policy clauses: the collection combines reader policies conjunctively and
+writer policies disjunctively. An omitted dimension is unrestricted, so \literalcode{dlm{}}
+is public with unrestricted influence; it is not the analogue of DC flow
+bottom. Explicit \literalcode{c:} and \literalcode{i:} forms describe the two policy
+components, including their top and bottom policies.
+
+Principal expressions use \literalcode{&}, \literalcode{|}, parentheses, \literalcode{#top},
+and \literalcode{#bottom}. They occur inside policies. The current language does
+not add a separate first-class principal type: labels and held authorities
+remain different runtime values.
+
+\subsection{Authority and ownership}
+To exercise an owner's authority, a program must hold a capability for
+that principal. A DLM authority carries one principal, and attenuation
+uses a label to describe the requested principal. The label must have
+\emph{diagonal} policies: the owner and reader are the same principal,
+and the owner and writer are that same principal. For Alice, the request
+is
+\literalcode{`dlm{alice -> alice; alice <- alice}`}.
+The runtime recognizes this form semantically, so an equivalent policy
+expression makes the same request. As with DC attenuation, a valid request
+beyond the held authority returns null authority. A label that does not
+describe the required diagonal policies is instead an invalid request.
+
+The following examples use the library \literalcode{IfcUtil} and its
+combined value-and-progress helper \literalcode{pdeclassify}. In the
+accepted example, an earlier declaration binds \literalcode{owner} by
+attenuating root authority with Alice's diagonal request. This capability
+then authorizes release of Alice's reader policy:
+\guideexample[firstline=3,lastline=5,firstnumber=3]{tests/rt/pos/ifc/dlm/owner-release.trp}{The owner can release its reader policy (excerpt).}
+The value \literalcode{secret} has the reader policy
+\literalcode{alice -> bob}. The target \literalcode{public} removes
+that confidentiality restriction while retaining the integrity component.
+The helper uses Alice's capability to perform the release and the
+corresponding progress downgrade.
+
+The next program keeps these labels and requests Bob's authority:
+\guideexample{tests/rt/neg/ifc/dlm/reader-release.trp}{The monitor rejects a reader's release of the owner's policy.}
+Bob appears as a reader in the source policy, but Alice still owns it.
+The call is therefore rejected before the final print: reader permission
+does not confer authority to remove the owner's restriction.
+
+\subsection{Compatibility and prototype status}
+A program running under DLM can still contain DC source literals. The
+runtime translates their components into DLM policies, so the resulting
+values all belong to the selected DLM model; they do not form a mixture
+of independently selected models within the program. In the
+other direction, evaluating a DLM literal under DC is an error. This
+source-level translation is unavailable during wire decoding, which
+rejects foreign-model values. The protocol provides no negotiation
+between label models.
+
+The prototype has an algebraic Lean development and implementation tests.
+Its current limitations are as follows:
+\begin{itemize}
+\item The distributed host-trust contract, compound-principal observations,
+and delegation and revocation remain research questions.
+\item The comparison implementation and resource bounds remain research
+questions.
+\item The implemented DC downgrade conditions described earlier provide
+no proof of nonmalleability for DLM.
+\end{itemize}
+The accompanying research notes record the current boundary decisions,
+especially \literalcode{09-dlm-prototype/remote-send-decisions.md}.

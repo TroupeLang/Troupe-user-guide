@@ -1,0 +1,175 @@
+\section{Mailboxes and selective receive}
+\label{sec:mailboxes}
+This section may be omitted upon first read as it has a number of information flow subtleties that
+can be omitted when first starting to use the system.
+
+I/O operations such as send and receive introduce additional concerns w.r.t. 
+information flow control. In particular, because mailbox acts as a mutable state, an extra
+care needs to be taken to control information flows through the mailbox structure.
+
+Each mailbox belongs to one Troupe thread. Other threads can append
+messages, while its owner selects and removes them. Removing a message
+can reveal information even when the selected payload is never printed:
+later receives can observe what remains. Mailbox checks therefore protect
+both the selected value and the residual mailbox.
+
+\subsection{Message selection}
+Messages are considered in mailbox order. For each eligible message,
+handlers are considered in their listed order. An unmatched message stays
+in the mailbox; a selected message is removed and its handler body runs.
+If no message qualifies, the receive waits.
+
+Before selecting a handler, the runtime must test its pattern and guard.
+Those tests run in a confined matching phase: they cannot print, send a
+message, spawn a thread, or perform another receive. The selected handler's
+body can perform those operations after matching has finished.
+
+Matching also has an observation bound. If a test could inspect arbitrary
+protected data and report only whether it matched, that Boolean outcome
+could disclose the data. The bound constrains which dependencies the test
+may observe during selection.
+
+The explicit \literalcode{guard} operation uses related confinement machinery;
+its bounds and fallback behavior are explained in Section~\ref{sec:guard}.
+
+\subsection{Message presence and payload labels}
+The implicit information flows are further propagated between processes.
+Every message in a mailbox carries an extra label that incorporates the
+blocking level of the sender. We refer to this
+extra label as the \emph{presence label}.
+Receiving a value furthermore propagates the taint of the blocking level from the sender to the receiver via the presence label. For ordinary sends, the sender incorporates
+its blocking dependency, the argument tuple, and the recipient identifier
+into the sending context. The occurrence of a message can therefore be
+secret-dependent even if its payload is the public constant \literalcode{0}.
+
+Troupe supports filtering messages based on these tags.
+The \code{receive} operation we introduced earlier is equivalent to \code{rcvp}
+at the level of the current pc label.
+The expression \literalcode{receive handlers} therefore performs a point
+receive at the current program-counter label. The operation
+\literalcode{rcvp (level, handlers)} instead selects an explicit point.
+In each case, a selected message's presence label must be equivalent to
+the point. A payload's label alone is therefore insufficient to determine
+whether the message is eligible.
+
+In order to constrain a receive operation from an accidental raise of the blocking level, Troupe
+provides a general receive primitive in the form 
+\literalcode{rcv (lo, hi, handlers)}. Here, \literalcode{lo} and \literalcode{hi}
+indicate the lower and upper bounds of the presence labels on the messages, and \literalcode{handlers} is the list of 
+handlers as before.
+For bounds $lo$ and $hi$, a message is
+eligible only when $lo\flows L_{\rm presence}\flows hi$.
+A ranged receive can distinguish more mailbox states than a point
+receive. For example, it may select a higher-presence message that a
+bottom point receive would skip. The observation therefore depends on
+the interval being searched and on the authorized region described next,
+even when the message actually selected has a low presence label.
+
+\subsection{Receive regions}
+While such a form of general receive over an interval of levels is useful, it is also too powerful
+and needs to be further constrained. In general, one can encode an entire secret in the structure
+of the mailbox. To prevent such programs, Troupe provides receive regions
+that constrain receives on an interval. An interval observation is authorized
+by such a region. The scoped form
+\literalcode{region lo, hi with auth in expression end} establishes the
+region in which the operation \literalcode{rcv} performs the observation.
+Part~\ref{part:library} describes the standard-library receive helpers
+built on this mechanism.
+
+The following example uses a recursive selective receive inside a region.
+Earlier code sends several kinds of messages and binds
+\literalcode{bot} to flow bottom. The variable \literalcode{top} denotes
+ROOT, which has strongest confidentiality and strongest integrity; despite
+its name, this variable does not denote flow top.
+\guideexample[firstline=40,lastline=49,firstnumber=40]{tests/rt/pos/ifc/region_sugar_01.trp}{The recursive receive processes messages within a region (excerpt).}
+The function \literalcode{first} receives within the same interval on
+every call. A \literalcode{"RETRY"} message is consumed and causes another
+call; a \literalcode{"DONE"} message supplies the result \literalcode{n}.
+Both kinds of selection take place inside the region. Once the call
+returns, execution reaches the region's \literalcode{end} and attempts
+to close it.
+
+Region syntax determines when the authorized observation ends. An expression
+region closes at its \literalcode{end}. The declaration form is:
+\begin{verbatim}
+let region lo, hi with auth
+    declarations
+in expression end
+\end{verbatim}
+It closes at \literalcode{in}, before the result expression. Closing the
+region is itself subject to security checks.
+
+The scoped syntax uses a capability to associate each close with its
+corresponding open. Programs can also manage that capability explicitly:
+\begin{itemize}
+ \item The call \literalcode{enableRangedReceive (lo, hi, auth)} opens a new innermost region.
+ It returns the pair \literalcode{(ok, capability)}.
+ \item The operation \literalcode{disableRangedReceive capability} attempts to close
+ the corresponding region. The region must be certified, the current
+ control context must permit the close, and any inner regions must already
+ have closed.
+\end{itemize}
+The Boolean \literalcode{ok} reports whether the open established the
+authority conditions needed to certify the region for a later close.
+A true result does not waive the later checks on the control context or
+nesting. A false result still leaves a newly opened, uncertified region
+on the stack; it does not mean that no state change occurred.
+
+Each scoped form attempts its close at the boundary described above.
+If evaluation fails before that boundary, the construct does not provide
+an exception handler that restores the earlier region.
+
+The next example first spawns a sender of the public values 1 and 2.
+It opens a region from bottom to
+\literalcode{`<alice & bob;#root-integrity>`} using root authority and binds
+its capability to \literalcode{c}. The excerpt begins after that open:
+\guideexample[firstline=11,lastline=18,firstnumber=11]{tests/rt/pos/ifc/lclear2.trp}{The program closes the region before receiving at bottom (excerpt).}
+The first receive selects a message while the wider region is open.
+The call using \literalcode{c} then closes that region before the second
+receive, which searches only the bottom point. Closing restores the
+earlier mailbox range. It leaves the labels on \literalcode{r1} and the
+thread's blocking label in place; changing those dependencies requires
+separate value and progress downgrades.
+
+\subsection{Nesting and occurrence checks}
+Regions close in last-in, first-out order. A capability is tied to its
+region, and root authority does not make an out-of-order close valid.
+\guideexample[firstline=4,firstnumber=4]{tests/rt/neg/ifc/lclear-ill-scoped.trp}{The monitor rejects closing the outer region before the inner region.}
+The second open nests the region represented by \literalcode{c2} inside
+the region represented by \literalcode{c1}. Both opens use root authority,
+but the call that tries to close \literalcode{c1} is still rejected:
+the inner region represented by \literalcode{c2} must close first.
+
+The monitor also constrains the context in which a message is removed.
+For example, conditionally consuming a public message based on an Alice
+secret could encode that secret in the mailbox left for a later public
+receive. The next program is rejected at the receive.
+\guideexample[firstline=6,firstnumber=6]{tests/rt/neg/ifc/lclear-implicit-receive.trp}{The monitor rejects secret-dependent consumption at a public mailbox point.}
+
+Opening or closing a region under a protected condition also creates a
+dependency. The close checks must account for its occurrence even when the
+caller holds the region capability. Region operations thus depend on the
+program counter, blocking label, interval, and nesting discipline as well
+as on authority.
+
+\subsection{Message metadata and quarantined arrivals}
+A message can carry information about its arrival as well as its payload.
+A handler can match this metadata using the form
+\literalcode{hn payloadPattern | metadataPattern when guard => body}.
+The field \literalcode{senderNode} identifies the source node. If the
+receiver cannot accept a remote message's claimed labels under its local
+trust assumptions, the quarantine protocol of
+Section~\ref{sec:quarantine} may place those claims in a separate
+namespace. Such an arrival also carries a receiver-created capability in
+\literalcode{quarantineAuth}. Matching either field still takes place in
+the confined matching phase and grants no additional permission for I/O.
+
+The current interface handles quarantined data using ranged receive and
+metadata. It has no separate \literalcode{qreceive} primitive. Quarantine changes
+the policy namespace of an unsupported incoming claim; it is not an
+endorsement of the payload. Section~\ref{sec:quarantine} explains the
+corresponding network boundary.
+
+The region protocol differs from the older
+\literalcode{raisembox}/\literalcode{lowermbox} interface in its capabilities,
+certification, and scope-close conditions.

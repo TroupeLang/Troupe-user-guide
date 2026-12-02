@@ -1,0 +1,118 @@
+Public value/data built-ins: source review
+
+Output: chapters/builtins-values.tex
+Writing reference: Technical Writing 2.0 and its original-writing excerpts.
+The original random entry was copied from the current reference.tex without
+changing its Description/Arguments/Returns/Example usage prose. New text
+uses the same reference-entry structure. No other original entry was moved.
+No builds, tests, runtime/compiler edits, new test framework, or new imported
+example was introduced in this task.
+
+Coverage and cross-reference labels
+
+sec:builtins-numbers:
+floor sqrt random bigAdd bigSub bigMul bigDiv bigMod bigNeg bigCmp
+bigFromInt bigFromString bigToInt bigToString
+
+sec:builtins-strings:
+intToString stringToInt charCodeAtWithDefault charFromCode substring
+strIndexOf strlen toString toStringL
+
+sec:builtins-codecs:
+base64Decode base64Encode gzip gunzip
+
+sec:builtins-structures:
+recordExtend recordToList listToTuple getType
+
+random also has sec:builtin-random. bigFromLiteral is intentionally omitted:
+the internal-reference agent owns it. This file covers the 30 originally
+assigned operations and the subsequently assigned random entry.
+
+Implementation read
+
+Under /Users/aslan/Prime/Troupe/rt/src/builtins/:
+bigint.mts, math.mts, string.mts, stringToInt.mts, toString.mts, codec.mts,
+recordReflection.mts, recordToList.mts, listToTuple.mts, and types.mts.
+
+Supporting source: Lval.mts for default type labels and printing taint;
+Asserts.mts for argument failures and blocking-label changes; Thread.mts
+for mkValWithLev, immediate returns, and blocking-label updates;
+Record.mts, RawList.mts, RawTuple.mts, and ValuesUtil.mts for retained
+elements, field enumeration, and tuple construction; Compression.mts for
+the host compression contract; BaseFunction.mts/UserRuntimeZero.mts for
+builtin call dispatch; compiler/src/IR2Raw.hs and Stack2JS.hs for argument
+construction and calls. Lexer.x confirms hexadecimal numeric notation.
+
+Contract distinctions retained
+
+- Native bigint parsing/conversion returns {tag="Ok",value} or
+  {tag="Err",error=string}; BigInt library wrappers use options.
+- Native codec decoding returns {tag="Err",error={reason=string}} on
+  data errors; its malformed-argument errors and missing host compression
+  support are runtime errors. Library wrappers use Outcome constructors.
+- Numeric/string primitives do not all construct the same type label or
+  explicitly join PC. The descriptions follow each implementation rather
+  than asserting uniform propagation. getType depends on the argument's
+  type label, whereas printing accumulates labels visited by the printer.
+- Printing is not described as an exhaustive deep traversal or as a
+  serialization operation. RawTuple's special variant printing does not
+  visit every representation component through LVal.stringRep.
+- charCodeAtWithDefault accepts a default of any type and joins its value
+  label even when unused. Its explicit bounds test precedes the host's
+  numeric-index conversion. charFromCode accepts surrogate code points;
+  it does not promise a well-formed UTF-8-encodable result for every input.
+- listToTuple preserves the elements and constructs a RawTuple even at
+  arity zero or one; it does not substitute unit or unwrap a singleton.
+
+recordExtend label asymmetry: source chain and limits
+
+recordReflection.mts:11-22 checks (record,name,value). Lines 19-21 label the
+new field with value.lev joined with name.lev, copy the old record's fields,
+and label the new outer record with PC, tuple.lev, and name.lev. The old
+record's outer label is absent from that last expression.
+
+This missing term is not automatically supplied by constructing the call:
+compiler/src/IR2Raw.hs:465-473 constructs a tuple with outer label PC while
+retaining labeled components. IR2Raw.hs:758-772 raises PC from the function
+label and passes the argument unchanged through R0. BaseFunction.mts:8-10
+passes that labeled argument to the builtin. Asserts.mts:228-233 checks the
+record and raises only the blocking label from record.lev; Thread.mts:
+973-975 updates BL without changing PC. Record.mts:46-49 copies the field
+map; it has no access to the old outer LVal label. Immediate return in
+Thread.mts:811-815 likewise does not add that record label.
+
+Consequently, a record's outer label need not already occur in the result's
+outer label through the tuple or PC. Its label does remain in BL after the
+record check. The manual describes this difference explicitly. No runtime
+experiment, end-to-end leak, permitted downgrade sequence, or security
+theorem was established here; this is an implementation asymmetry requiring
+separate semantic review, not a demonstrated security violation. No change
+to the runtime is proposed by this documentation task.
+
+Existing test/example evidence inspected (not run)
+
+- tests/rt/pos/bigint/conversions.trp and labels.trp cover the BigInt
+  wrappers, conversion boundaries, explicit labels, and branching.
+- tests/rt/pos/codec/roundtrip.trp explicitly exercises the native result
+  records, byte strings, malformed input, round trips, and selected labels.
+- tests/rt/neg/codec/{base64-encode-not-bytes,gunzip-not-bytes,
+  gzip-lone-surrogate}.trp contain the corresponding argument failures.
+- tests/rt/pos/core/record-extend.trp uses a computed field name, including
+  a labeled name. It does not establish propagation of a labeled original
+  record's outer shape.
+- tests/rt/pos/core/listToTuple02.trp covers an empty list; numbered fixtures
+  04 through 13 show homogeneous, mixed, nested, functional, authority,
+  label, and process-identifier elements.
+- tests/rt/pos/core/gettype.trp exercises ordinary runtime kinds.
+- tests/rt/pos/ifc/{toString,toStringL01,toStringL02}.trp print labeled pairs
+  and nested representations.
+- Located existing strIndexOf positive/negative fixtures and IFC substring
+  fixtures while checking coverage; these were not executed. No dedicated
+  recordToList fixture was identified by the scoped source search.
+
+Remaining validation
+
+Parent must integrate the file and rebuild/render the PDF under the exact
+original style. Source review does not establish line fitting. The source
+audit did not rerun existing golden suites and does not expand their
+security or edge-case coverage.

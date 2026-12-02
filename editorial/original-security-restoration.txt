@@ -1,0 +1,80 @@
+Original-author prose restoration: security and networking
+========================================================
+Source: /private/tmp/troupe-guide-original-body.tex
+Destinations: /private/tmp/troupe-guide-edit/chapters/{dc-labels,monitoring,downgrading,mailboxes,networking,dlm}.tex
+Pre-edit snapshots: /private/tmp/troupe-guide-security-pre-restoration/
+
+No builds, test executions, rendering, runtime changes, fixture changes, or harness changes were performed for this restoration. Existing imported listing directives (paths, options/ranges, captions) and section labels were checked textually against the snapshots and are all retained. Four existing golden examples were added to the guide (details below). DLM has no corresponding original section and remains unchanged.
+
+Restored original units
+-----------------------
+677: Restored the original Networking section title; retained current Information-flow monitoring title, section labels, and DC-first order.
+323-326 -> monitoring opening: entire dynamic enforcement/process-termination paragraph verbatim.
+329-334 -> monitoring opening and Diagnostic output: retained the original explanation of deeply labeled values and v@value%type notation. Necessary adaptations: added integrity to confidentiality; removed fixed tagset braces around the abstract label metavariables because current printed labels can be DC formulas. Added material on nested aggregates/closures remains.
+347-356 -> dc-labels/Tagset notation: restored the author's identifiers, tagset examples, ordering narrative and empty-set bottom explanation. Necessary adaptations: tags express integrity as well as confidentiality; a label is WRITTEN as a set in this notation, rather than asserting that the whole current model is a set model.
+356-358 -> dc-labels/The information-flow relation: original ordering explanation restored; current DC implication equation and interpretation follow it.
+363-364 -> dc-labels/Join and meet: original two-sentence raisedTo/propagation explanation verbatim.
+365-366 -> monitoring/Value and type labels: original statement of the explicit/implicit/progress progression verbatim.
+370 -> dc-labels/Join and meet and monitoring/Explicit flows: original explicit-dependency example introduction verbatim. Monitoring now includes infoflow01, the exact current quoted-label counterpart of original lines371-380.
+385-388 -> monitoring: entire original result-label/type-label explanation and formula restored verbatim, supported by infoflow01 and its existing golden result 30@{alice,bob}%{}.
+393 -> dc-labels/Labels as values: original first-class-label introduction verbatim, followed by current explanation rather than obsolete map/list-literal syntax.
+407 -> monitoring: original conditional-flow introduction verbatim, followed by infoflow02, the exact current quoted-label counterpart of original lines410-418.
+419-421 -> monitoring: entire original implicit-flow/type-choice paragraph restored verbatim; infoflow02 returns 1@{alice}%{alice}, matching its original example.
+427,430 -> mailboxes/Message presence and payload labels: original statements of interprocess implicit flow and filtering verbatim.
+450-456 -> monitoring/Program counter and blocking label: original progress/blocking explanation restored; pc and block metavariables use current guide macros pc and bl for consistent notation. Original synchronous-I/O explanation remains verbatim.
+467-468 -> monitoring: original debugpc description verbatim.
+473-476 -> monitoring: original restored-PC/still-tainted-BL explanation and reference restored; 'output above' changed to 'arithmetic-and-branch example', and obsolete sec:pinidecl reference updated to sec:progress. Current example's debugpc reports bottom PC and BL containing the branch dependency.
+481-483 -> monitoring: original type checks/pattern matching/blocking-taint paragraph verbatim. Omitted line484's stray fragment 'the value.'
+510 -> monitoring/Implementation note: original inlined-enforcement sentence verbatim. Current compiler/src/IR2Raw.hs generates value/type-label propagation and _raisePC/_raiseBlock instructions, supporting the statement.
+516-517 -> downgrading opening: original declassification motivation verbatim; new endorsement/nonmalleability explanation follows.
+520-521 -> downgrading/Authority: original declassification-capability introduction verbatim.
+531-535 -> downgrading/Authority: original whole capability/root-binding/library/network paragraph restored with two necessary qualifications: 'main-mode' execution and 'not implicitly available'. Current closures may capture capabilities and code may receive them explicitly, so the following current paragraph explains this rather than suggesting mobile code cannot hold authority.
+539 -> downgrading/Authority: original attenuation introduction verbatim; current requested-label contracts preserved.
+550-551 -> downgrading/Value declassification and endorsement: original three-argument command explanation verbatim, ending at 'target label.' Current table and checks follow.
+560 -> downgrading: original insufficient-authority/error sentence verbatim. Added transition makes clear that the following existing positive fixture has sufficient authority; it is not the obsolete negative example.
+579-583 -> downgrading/Progress downgrading: original let-pini motivation and declaration-boundary explanation verbatim. Current entry-BL restoration, normal completion and runtime checks remain explicit.
+608-609 -> downgrading: original whole untainted-z paragraph verbatim, now supported by the existing pini01 fixture. Its final z is bottom-labeled 532.
+626-627 -> mailboxes opening: original optional-first-reading paragraph verbatim.
+630-632 -> mailboxes opening: original whole mutable-mailbox explanation verbatim. Current thread ownership/removal observations retained.
+635-637 -> mailboxes/Message presence and payload labels: original presence-label definition and propagation restored; 'the blocking level' minimally changed to 'incorporates the blocking level' because argument tuple and recipient labels also contribute. The propagation sentence is verbatim.
+638-644 -> mailboxes: original interval-receive motivation, arguments and point-receive explanation restored. Argument names aligned with current lo/hi/handlers, and 'to and from-levels' corrected to 'lower and upper bounds'. Point-receive equivalence sentence remains verbatim.
+646-647,658-660 -> mailboxes/Receive regions: original need-to-constrain-intervals and mailbox-encoding narrative restored; old 'mailbox clearance' mechanism replaced by current receive regions. Existing negative consumption example and occurrence discussion retained.
+681-684 -> networking opening: original whole network identity paragraph verbatim.
+688 -> networking/Identity, connectivity, and trust: fresh-identity behavior retained, changing 'If no arguments' to 'If no identity' because other runtime arguments do not prevent identity generation.
+693-694 -> networking/Registering and looking up processes: original two-sentence echo-service introduction verbatim.
+707-710 -> networking: original register/whereis explanation restored. 'system-wide' changed to 'node-wide' to specify actual registry scope; terminal colon changed to full stop because matching listing is introduced separately. Current BL-bottom requirement and call shapes retained.
+726-729 -> networking: entire original aliases/hosts-file analogy/mapping/@ paragraph verbatim.
+738,740-742 -> networking: original mutual-distrust and explicit-trustmap account retained with minimal grammatical integration; the old empty-set trust claim is replaced by current NULL/DC explanation.
+746-750 -> networking/Remote code and failure: original entire remote-spawn/default-disabled/flag/tuple-argument passage verbatim. Current receiver-local configuration, serialization and failure restrictions follow.
+
+Original content deliberately not restored, and reasons
+-------------------------------------------------------
+341-343: confidentiality-only enforcement is obsolete; DC supports integrity and endorsement.
+345-346: tagsets no longer describe the entire default model; current DC syntax/algebra retained, with valid tagset narrative restored in its own subsection.
+371-380 and410-418: replaced stale inline sources with their existing current golden counterparts infoflow01/infoflow02.395-405,434-446,457-465,469-472,485-506: historical inline examples use unquoted tagset literals/old import syntax or old diagnostic outputs. The combined arithmetic/branch/type/PC/BL narrative additionally uses full golden fixture tlev01.1. The interprocess presence narrative is attached to the existing current mailbox fixtures; matching infoflow03 was inspected but has a72-column line exceeding the original-layout listing limit, and no existing listing was replaced.
+428-432: the original exact equality between presence and sender BL omits argument/recipient contributions, and 'pc-tag' conflates PC and BL. Current precise definition and rcvp equivalence checks remain.
+484: incomplete stray text, not an explanation.
+522-529: one-dimensional upper-bound authority interpretation and lattice-join privilege formula cannot replace the current DC two-coordinate authority formula or nonmalleability conditions. Retained the original capability introduction plus current contracts.
+541-547,553-558,561-575: obsolete unquoted labels and confidentiality-only downgrade targets. Current attenuation/coalescing and declassification fixtures remain; these original outputs would misrepresent current integrity-preservation requirements.
+584-585: claiming declarations become available at permissive levels can imply that pini relabels bound values. Current text explicitly preserves their labels.
+587-607: old unquoted literals/diagnostic output replaced with existing pini01 fixture, supporting the original z/progress narrative.
+612-622: obsolete pinipush/pinipop desugaring. Current Parser.y:350/352 constructs scoped forms; SynVarFolding.hs:718 onward performs current PiniScope lowering. No current pinipush/pinipop primitive was found. Current exact scope boundary/normal-completion contracts retained instead.
+650-655: old tag syntax and old unscoped interval mechanism. Existing lclear-implicit-receive negative fixture already demonstrates secret-dependent public consumption, with current receive-region context explained around it.
+659-672: old raisembox/lowermbox clearance protocol/formulas superseded by region capability certification, occurrence constraints and LIFO closing; restoring these would misdescribe enforcement. General mailbox-mutability/secret-encoding motivation was restored.
+685-687,732-734: original generated-JavaScript launcher command examples not copied; current options and current guide toolchain invocation already describe startup, and basic-echo uses the existing multinode runner.
+696-706,712-719,721-723: echo narrative restored but old infinite service/hardcoded ID/example-path account not duplicated. Existing finite golden-backed multinode basic-echo listings, generated aliases and config are retained.
+739: unknown-peer trust is NULL, not flow bottom {}, and incoming data is not universally assigned one fixed label.
+754-759: outgoing DC disclosure checks confidentiality coverage, not the full product flowsTo relation. The old claim of transitive node trust is too broad for receiver-local trustmaps and the current distributed contract. Current post-disclosure dependence on the trusted host is retained.
+761-765: meet-based incoming attenuation no longer describes the quarantine protocol. Current corrupt-claim rejection, receiver-created quarantine namespace, return-to-source restrictions, capability-transfer checks and research limits are retained.
+
+Existing golden fixtures newly included (no fixture edits)
+----------------------------------------------------------
+tests/rt/pos/ifc/infoflow01.trp:4 lines, maximum width33. Existing .golden and .nocolor.golden; no .trp.options. Exact current syntax counterpart of original explicit-flow example.
+tests/rt/pos/ifc/infoflow02.trp:3 lines, maximum width34. Existing .golden and .nocolor.golden; no .trp.options. Exact current syntax counterpart of original conditional-flow example.
+tests/rt/pos/ifc/tlev01.1.trp: 13 lines, maximum line width36. Matching .golden and .nocolor.golden exist. Its existing .trp.options selects --stdiolev '<#root-confidentiality;#null-integrity>' for diagnostic output. Read existing golden only; no new run claimed.
+tests/rt/pos/ifc/pini01.trp: 6 lines, maximum line width66 (including trailing space). Matching .golden and .nocolor.golden exist; no .trp.options needed. Existing golden returns 532@{}%{}. Read existing golden only; no new run claimed.
+The guide's current manifest/listing adapter will discover all four from the added guideexample calls on the next normal build. Parent must run the existing validation for the new manifest before publication.
+
+Preserved new material
+----------------------
+DC confidentiality/integrity syntax, positive formulas and authority distinction; full flow/privilege/nonmalleability equations; four corners; join/meet and legacy integrity semantics; nested and occurrence dependencies; diagnostic/output policy and observable failure; all block/type downgrade interfaces and limitations; all receive-region certification/nesting/metadata/quarantine behavior; current network trust asymmetry, corruption/quarantine/serialization restrictions; DLM compatibility and prototype limitations; formal-result scope. No theorem claim added.

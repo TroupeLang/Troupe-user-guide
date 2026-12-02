@@ -1,0 +1,148 @@
+Publication and exposition study for the Troupe manual
+Read-only study, 2026-12-02
+
+Scope and source inventory
+
+The primary author-maintained list is https://askarov.net/pubs.html, reached from
+https://askarov.net/. I read all 35 bibliographic entries, spanning 2005–2026.
+This is an inventory of publications, not a claim to have read all 35 papers.
+The list covers declassification and endorsement, dynamic monitoring, progress
+and timing, cryptographic erasure, capabilities, distributed code, privacy,
+separation logic, memory safety, and effect systems. The supplied cs.au.dk URL
+and the www.askarov.net homepage were inaccessible through the tools; the
+non-www author site was accessible.
+
+The local reference directory contains bpini.pdf (19 pages), the Troupe
+manuscript (16), gai.pdf (28), dclabels.pdf, and first_order_levels_paper.pdf.
+Only the first three were read for this study. The course reading directory
+also contains Askarov's information-flow notes; the 2019 edition is 16 pages.
+Other course PDFs were inventoried by filename, not read or assumed to be
+Askarov-authored. No unrelated private material was consulted.
+
+Reading record and evidence
+
+1. Johan Bay and Aslan Askarov, Reconciling progress-insensitive noninterference
+   and declassification (CSF 2020).
+   Author PDF: https://askarov.net/bpini.pdf
+   Published version: https://conferences.computer.org/sp/pdfs/csf/2020/657200a095.pdf
+   Local copy: /Users/aslan/Prime/troupe-formal-semantics-tnm-design/_working_notes/references-material/bpini.pdf
+   Read: all 19 pages of the author PDF, including the proof appendix. The
+   published PDF was opened separately to confirm publication and pagination;
+   its first two pages were also read. No line-by-line edition comparison or
+   independent proof verification was performed.
+
+   Exposition passages: §I, author pp. 1–2, begins with a practical conflict,
+   then develops the newsfeed example until the source of the conflict is
+   explicit. Section II-B(c–e), pp. 3–4, gives authority examples that differ
+   in one relevant permission. Section III-A/B, pp. 4–6, introduces the
+   observer before the knowledge sets, reads the inclusions in prose, and
+   explains individual clauses through programs. Section III-C, p. 6, gives
+   a counterexample to the tempting simplification. Section III-D, pp. 6–7,
+   explains the proof's obstacle before its auxiliary relation. Sections V
+   and VIII distinguish supported results, application limits, and conjectures.
+
+2. Johan Bay, Alix Trieu, Andreas Stenbæk Larsen, and Aslan Askarov,
+   Troupe: a programming language for concurrent and distributed systems
+   with dynamic information flow (manuscript dated 2020-06-09).
+   Local copy: /Users/aslan/Prime/troupe-formal-semantics-tnm-design/_working_notes/references-material/troupe-2020-06-09.pdf
+   Project: https://troupe.cs.au.dk/
+   Read: complete pp. 1–6, through the beginning of §III-G2; pp. 7–16 unread.
+   No public publication record or working URL for this exact manuscript was
+   established. It is an original manuscript, not a verified published paper.
+
+   Section II-A, p. 2, establishes process and node as distinct concepts before
+   discussing trust. Section II-B, pp. 2–3, walks through the echo service in
+   execution order, explaining the arguments and bindings where they occur.
+   Section III-D, p. 4, connects the two tracked labels to the example's
+   branch, subsequent binding, downgrade, and send. Section III-F, pp. 5–6,
+   derives mailbox restrictions from concrete leaks and then revisits those
+   leaks under the restriction. Section III-G, p. 6, puts timing assumptions
+   next to the mechanism. These are models for explanatory sequence, not
+   current runtime specifications: the document uses historical labels,
+   primitives, clearance rules, and timing claims.
+
+3. René Rydhof Hansen, Andreas Stenbæk Larsen, and Aslan Askarov,
+   The Downgrading Semantics of Memory Safety (PLDI 2026, Article 182).
+   Publication URL printed in the original: https://doi.org/10.1145/3808260
+   Local copy: /Users/aslan/Prime/troupe-formal-semantics-tnm-design/_working_notes/references-material/gai.pdf
+   Read: complete pp. 182:1–182:10; remaining pages unread.
+
+   Sections 1–2, pp. 1–6, develop the allocator analogy through successive
+   small programs. Each program resolves a particular question left by the
+   preceding explanation. A second allocation exposes why unrestricted
+   downgrading would hide the earlier loop's leak. Section 3.1, p. 7, explains
+   each interface component after its signature. Sections 3.2–3.3, pp. 7–10,
+   introduce each auxiliary notion by the problem it resolves and use a
+   concrete memory layout before the more complicated relation. The paper
+   states its exclusions explicitly, including stack/sub-object safety and
+   claims about real C standards. The source supports these observations
+   about exposition; this study does not assess its theorems.
+
+4. Aslan Askarov and Andrew C. Myers, Attacker Control and Impact for
+   Confidentiality and Integrity (LMCS 2011).
+   Author PDF: https://askarov.net/lmcs2011.pdf
+   Read: pp. 1–7, plus the opening example on p. 8 through the third attack's
+   resulting observation; the remainder is unread.
+
+   Section 1, pp. 1–3, uses a release embargo to explain how an untrusted
+   request time affects confidentiality. It then changes the policy to make
+   a checked endorsement meaningful. Section 2, pp. 3–6, states the observer's
+   access before defining knowledge. The example on p. 5 separates the
+   information conveyed by another event's existence from its particular
+   value. Section 3.1 begins from concrete alternative attacks before their
+   formal characterization. This is especially relevant to introducing
+   integrity through what an attacker can influence, without substituting
+   a slogan for the distinction.
+
+5. Aslan Askarov and Andrei Sabelfeld, Gradual Release: Unifying
+   Declassification, Encryption, and Key Release Policies (S&P 2007).
+   Author PDF: https://askarov.net/askarov-sabelfeld-sp07.pdf
+   Read: §2, pp. 2–5, through Theorem 1. Other sections unread.
+
+   The explanation constructs knowledge from possible initial memories,
+   illustrates it with a sum of two secrets, and explains why learning shrinks
+   the set. The definition is followed by accepted and rejected programs.
+   Comparisons with other definitions identify the concrete state-resetting
+   consequence rather than merely attaching favorable adjectives to the
+   proposed definition. The progression keeps the set-theoretic account
+   connected to the observable program behavior.
+
+6. Aslan Askarov, Language-Based Information Flow Basics (teaching notes,
+   2019-01-14).
+   Author-linked source: https://github.com/aslanix/SmallStepNI/blob/master/infoflow-basics.pdf
+   Local copy: /Users/aslan/Prime/LBS/lbs2026/docs/reading/infoflow-basics.pdf
+   Read: complete pp. 1–3; remaining pages unread.
+
+   Sections 1–2 introduce the language and transition notation before the
+   security definition. Adjacent examples vary the source of an assignment
+   or the outputs of a conditional. Exercises then expose the limits of the
+   initial observer model. These are teaching notes, not a research-paper
+   publication. The local edition was read; byte equality with the online
+   copy was not checked.
+
+Implications for the guide work
+
+The recurring practice is continuity of explanation: a concrete program or
+question motivates the next distinction, the distinction is stated precisely,
+and the text returns to the program to explain its consequence. This is a
+reading of the original passages above, not a sentence-length formula.
+
+Correct author-written manual prose should remain the baseline. This study
+supplies context for genuinely new explanations; it supplies no reason to
+paraphrase correct existing prose. Examples and their explanatory paragraphs
+belong together. A caveat should identify the exact mechanism or assumption
+whose scope it limits. Conventional topic headings identify material without
+advertising an argument. Changes in terminology need semantic justification.
+
+Review limits
+
+- Several papers are coauthored; individual sentences cannot be attributed to
+  a particular author from the PDFs alone.
+- The supplied technical-writing skill remains an explicit current constraint.
+  The originals themselves sometimes use first-person plural, rhetorical
+  questions, and fragment captions. Studying their exposition does not mean
+  copying those features against that constraint.
+- Reading a paper is not verification of its proofs, nor evidence that its
+  historical implementation claims hold in the current Troupe runtime.
+- No guide chapters, runtime files, typography, or tests were changed in this
+  study. Only temporary text extractions and this reading record were written.

@@ -1,0 +1,335 @@
+\section{Parsing, document layout, and markup}
+\label{sec:lib-formats}
+The modules in this section read structured data from strings and produce
+text for display or exchange. Parsers turn text into values that a program
+can inspect; printers turn those values back into text. The labels of the
+inputs continue to govern these operations. In particular, successfully
+parsing a value does not endorse it, and printing it does not declassify it.
+The operation tables omit the module prefix.
+
+\subsection{JSON: \literalcode{Json}}
+\label{sec:lib-json}
+The \literalcode{Json} parser converts JSON directly to Troupe values. It
+represents \literalcode{null} by \literalcode{()}, arrays by lists, and objects
+by records; Booleans, numbers, and strings retain their corresponding
+types. Programs can therefore inspect the result using ordinary patterns
+and record fields, or use the accessors below to check which kind of value
+is present.
+
+A repeated object key keeps its last value. Conversion also discards
+member order and the original spelling of numbers. The numbers themselves
+use the runtime's floating-point representation, so large integers can
+lose precision.
+\begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
+\toprule Operation & Contract \\\midrule\endhead
+\literalcode{parse source} & Parse one complete document, returning \literalcode{OK value} or \literalcode{ERR {reason, offset}} for a detected syntax error. Trailing non-whitespace input is an error. \\
+\literalcode{kindOf value} & Return \literalcode{"null"}, \literalcode{"bool"}, \literalcode{"number"}, \literalcode{"string"}, \literalcode{"array"}, or \literalcode{"object"}; other values yield their runtime type name. \\
+\literalcode{field name value} & \literalcode{SOME member} when the value is an object containing the named field; otherwise \literalcode{NONE}. \\
+\literalcode{index i value} & \literalcode{SOME element} for an existing array index, otherwise \literalcode{NONE}. Use an integer index. \\
+\literalcode{asBool value}; \literalcode{asNumber value}; \literalcode{asString value}; \literalcode{asArray value} & \literalcode{SOME value} when it has the requested kind; otherwise \literalcode{NONE}. These do not convert between kinds. \\
+\literalcode{asObject value} & \literalcode{SOME pairs} containing the object's string-keyed associations, or \literalcode{NONE}; pair order is unspecified. \\
+\literalcode{stringify value} & Compact text representation. \\
+\literalcode{prettyPrint n value} & Indented representation, using \literalcode{n} spaces per nesting level. Supply an integer; negative values are treated as zero. \\
+\bottomrule
+\end{longtable}
+The parser returns an \literalcode{Outcome}, while the accessors return
+\literalcode{Option} values. A program must import those modules to match
+\literalcode{OK} and \literalcode{ERR}, or \literalcode{SOME} and \literalcode{NONE}.
+Parse-error offsets count from zero
+in the input string's UTF-16 code units. Unicode escapes are decoded,
+including paired surrogate escapes; malformed or unmatched surrogate
+escapes produce an error.
+
+The printers represent unsupported runtime types as \literalcode{null} and pass
+numbers to the ordinary number formatter, without validating them. A caller
+requiring valid JSON output must supply finite numbers and the compatible
+value forms described above. The parser checks nesting internally, but
+this check provides no practical bound on memory use; resource exhaustion
+need not produce an \literalcode{ERR} result.
+
+\subsection{S-expressions: \literalcode{Sexp}}
+\label{sec:lib-sexp}
+An S-expression is an atom, a quoted string, or a list of S-expressions.
+The \literalcode{Sexp} module represents these forms by the constructors
+\literalcode{ATOM string}, \literalcode{STR string}, and \literalcode{LST sexps}.
+Atoms retain their spelling: for example, the result \literalcode{ATOM "42"}
+contains the string of digits rather than a Troupe number. A program must
+import \literalcode{Sexp} to use these constructors and \literalcode{Outcome}
+to inspect parser results.
+
+Lists use parentheses. Whitespace separates forms; a semicolon begins a
+comment ending at the next newline. Double-quoted strings accept escaped
+quotes, backslashes, \literalcode{\n}, \literalcode{\t}, \literalcode{\r}, and four-digit
+\literalcode{\uXXXX} escapes. Atom text excludes whitespace, parentheses, quotes,
+and semicolons. Use \literalcode{STR} for text that is not atom-shaped.
+\begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
+\toprule Operation & Contract \\\midrule\endhead
+\literalcode{parse source} & One form as \literalcode{OK sexp}; a detected syntax error or further non-comment input gives \literalcode{ERR {reason, offset}}. \\
+\literalcode{parseAll source} & All forms as \literalcode{OK sexps}; empty or comment-only input gives \literalcode{OK []}. Detected syntax errors use the same error record. \\
+\literalcode{print sexp} & Parenthesized representation with spaces between list elements; string payloads are quoted and escaped. \\
+\literalcode{toDoc sexp} & A \literalcode{Pretty} document, with a choice between horizontal and vertical list layout. \\
+\literalcode{pretty width sexp} & Render that document at the target width. An indivisible atom or string can exceed it. \\
+\bottomrule
+\end{longtable}
+Offsets are zero-based UTF-16 positions. The printer emits a manually
+constructed \literalcode{ATOM} payload directly, without validation or quoting.
+An arbitrary payload therefore need not parse back to the same atom.
+
+The reader has a known limitation on literal NUL outside a quoted string.
+Its atom scan can fail to advance, causing \literalcode{parseAll} or list parsing
+to fail to terminate. Such input is not accepted atom syntax. Deeply nested
+input also has no practical bound on the memory required by the reader.
+
+\subsection{Document layout: \literalcode{Pretty}}
+\label{sec:lib-pretty}
+The \literalcode{Pretty} module separates the construction of a document
+from its final layout. The call \literalcode{text s} creates a document from
+a string without newline characters. Other operations place documents
+beside or below one another, or provide a choice between these layouts.
+The call \literalcode{render width d} makes those choices for the requested
+width and produces a string.
+
+The target width guides the choices made by \literalcode{sep} and
+\literalcode{cat}. It does not truncate or wrap an indivisible text fragment,
+so such a fragment can exceed the width. When one document is placed beside
+another, its later lines begin at its own starting column.
+\begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
+\toprule Operation & Contract \\\midrule\endhead
+\literalcode{empty}; \literalcode{text s} & Empty document; a single text fragment. \\
+\literalcode{a <.> b}; \literalcode{beside a b} & Place \literalcode{b} immediately after \literalcode{a}; the names are aliases. \\
+\literalcode{a <+> b} & Place the documents beside each other with one separating space. \\
+\literalcode{a $$ b}; \literalcode{above a b} & Place \literalcode{b} below \literalcode{a}; the names are aliases. \\
+\literalcode{nest k d} & Add \literalcode{k} columns to the indentation of fresh lines. Use a nonnegative integer indentation. \\
+\literalcode{hang a k b} & \literalcode{a $$ nest k b}. \\
+\literalcode{hsep docs}; \literalcode{hcat docs}; \literalcode{vcat docs} & Combine documents horizontally with spaces, horizontally without spaces, or vertically. \\
+\literalcode{sep docs}; \literalcode{cat docs} & Use the corresponding horizontal form when it fits the remaining width; otherwise stack the documents vertically. \\
+\literalcode{punctuate p docs} & Append document \literalcode{p} to every document except the last; return the resulting list. \\
+\literalcode{parens d}; \literalcode{brackets d}; \literalcode{braces d} & Surround a document with the named delimiters. \\
+\literalcode{quotes d}; \literalcode{doubleQuotes d} & Surround it with single or double quotes. These are layout operations, not string-escaping operations. \\
+\literalcode{comma}; \literalcode{colon}; \literalcode{semi}; \literalcode{equals} & Punctuation documents. \\
+\literalcode{lparen}; \literalcode{rparen}; \literalcode{lbrack}; \literalcode{rbrack}; \literalcode{lbrace}; \literalcode{rbrace} & Individual delimiter documents. \\
+\literalcode{render width d} & Produce the laid-out string. \\
+\bottomrule
+\end{longtable}
+The three infix combinators are left-associative: \literalcode{<.>} and
+\literalcode{<+>} have precedence 6; \literalcode{$$} has precedence 5. When either
+operand is an empty document, the result is the other operand, without an
+extra space or blank line. The exported \literalcode{doc} constructors are
+\literalcode{NIL}, \literalcode{TEXT string},
+\literalcode{BESIDE (left, spaced, right)}, \literalcode{ABOVE (upper, lower)},
+\literalcode{NEST (columns, document)}, \literalcode{SEP documents}, and
+\literalcode{CAT documents}. The combinators simplify composite documents with
+empty components as they construct them.
+
+\subsection{HTML nodes: \literalcode{Html}}
+\label{sec:lib-html}
+The \literalcode{Html} module builds an HTML document as a tree of nodes and
+then renders the tree to a string. An element node has a tag name, a record
+of attributes, and a list of child nodes. A text node supplies content that
+the renderer escapes; a raw node supplies content to insert directly.
+The constructors below represent these nodes by tagged records.
+
+Rendered attributes have single-quoted values. A string attribute supplies
+its text directly to the renderer; other values are first converted with
+the ordinary \literalcode{toString} operation. The renderer then escapes the
+attribute text as described below.
+\begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
+\toprule Operation & Contract \\\midrule\endhead
+\literalcode{element name attrs children} & Ordinary element with a closing tag. \\
+\literalcode{voidElement name attrs} & Childless element, rendered with a self-closing spelling. \\
+\literalcode{text content} & Text node, escaped during rendering. \\
+\literalcode{raw content} & Node inserted without ordinary text escaping. \\
+\literalcode{mkElement name}; \literalcode{mkVoidElement name} & Return a constructor specialized to the supplied tag name. \\
+\literalcode{render node}; \literalcode{renderAll nodes} & Render one node or concatenate rendered nodes. An unknown node tag is omitted; malformed node records can still fail on field access. \\
+\literalcode{document headNodes bodyNodes} & Render an HTML document with a doctype, an \literalcode{html} element, and the supplied head and body children. \\
+\literalcode{escapeHtml s} & Replace ampersand, less-than, and greater-than characters with entities. \\
+\literalcode{escapeAttr s} & The same replacements, also escaping the single quote used to delimit attribute values. \\
+\literalcode{escapeScriptContent s} & Replace every \literalcode{</} sequence by \literalcode{<\/}. \\
+\literalcode{isDangerousUrl s} & ASCII-case-insensitive prefix test for \literalcode{javascript:}, \literalcode{vbscript:}, and \literalcode{data:text/html}. \\
+\literalcode{sanitizeUrl s} & \literalcode{NONE} for a matching prefix, otherwise \literalcode{SOME s}. \\
+\bottomrule
+\end{longtable}
+
+Each ordinary tag wrapper takes \literalcode{attrs children}. The exported wrappers
+are grouped below; the wrapper name is the tag name except for
+\literalcode{divElem}, which produces \literalcode{div}.
+\begin{description}
+\item[Document.] \literalcode{html}, \literalcode{head}, \literalcode{body}, \literalcode{title},
+\literalcode{script}, \literalcode{style}.
+\item[Structure.] \literalcode{divElem}, \literalcode{span}, \literalcode{p}, \literalcode{section},
+\literalcode{article}, \literalcode{header}, \literalcode{footer}, \literalcode{main}, \literalcode{nav},
+\literalcode{aside}.
+\item[Headings.] \literalcode{h1}, \literalcode{h2}, \literalcode{h3}, \literalcode{h4}, \literalcode{h5},
+\literalcode{h6}.
+\item[Text.] \literalcode{strong}, \literalcode{em}, \literalcode{code}, \literalcode{pre},
+\literalcode{blockquote}.
+\item[Lists.] \literalcode{ul}, \literalcode{ol}, \literalcode{li}, \literalcode{dl}, \literalcode{dt},
+\literalcode{dd}.
+\item[Tables.] \literalcode{table}, \literalcode{thead}, \literalcode{tbody}, \literalcode{tr},
+\literalcode{th}, \literalcode{td}.
+\item[Forms.] \literalcode{form}, \literalcode{label}, \literalcode{button}, \literalcode{select},
+\literalcode{option}, \literalcode{textarea}.
+\item[Links and frames.] \literalcode{a}, \literalcode{iframe}.
+\end{description}
+The void wrappers \literalcode{input}, \literalcode{br}, \literalcode{hr}, \literalcode{img},
+\literalcode{meta}, and \literalcode{link} take only \literalcode{attrs}.
+
+Elements named exactly \literalcode{script} and \literalcode{style}, in lowercase, have a
+special rendering rule. The renderer applies \literalcode{escapeScriptContent}
+to their text and raw children and omits other child kinds. This rule
+transforms text without validating JavaScript or CSS. Ordinary text
+escaping likewise leaves tag names, attribute names, event-handler contents,
+and document structure unvalidated. The application must control these
+structural choices and any raw markup.
+
+URL filtering applies to the exactly named attributes \literalcode{href},
+\literalcode{src}, \literalcode{action}, \literalcode{formaction}, \literalcode{poster}, \literalcode{data},
+\literalcode{cite}, and \literalcode{background}; a rejected value becomes an empty
+string. The test compares prefixes without normalizing leading whitespace
+or embedded control characters, so it implements only that restricted
+check. Applications must supply any further URL policy they require;
+these operations do not provide general browser-content sanitization.
+
+\subsection{SVG nodes: \literalcode{Svg}}
+The \literalcode{Svg} module constructs drawings from nodes representing
+shapes, text, and groups. It uses the \literalcode{Html} node representation
+with a separate renderer that escapes text and attribute values. This
+renderer leaves raw nodes unchanged and does not apply the HTML renderer's
+URL-attribute check.
+\begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
+\toprule Operation & Contract \\\midrule\endhead
+\literalcode{svg attrs children} & Root element; set its \literalcode{xmlns} attribute to the SVG namespace. \\
+\literalcode{g attrs children} & Group element. \\
+\literalcode{rect attrs}; \literalcode{circle attrs}; \literalcode{line attrs}; \literalcode{polyline attrs}; \literalcode{polygon attrs}; \literalcode{path attrs} & Childless shape elements. \\
+\literalcode{text attrs content} & Text element whose string content is escaped on rendering. \\
+\literalcode{points pairs} & Format \literalcode{(x, y)} pairs as space-separated \literalcode{x,y} coordinates. \\
+\literalcode{render node} & Render the node tree as SVG text. \\
+\bottomrule
+\end{longtable}
+The renderer translates a fixed set of record keys to hyphenated SVG names:
+\begin{itemize}
+\item Font keys: \literalcode{fontSize}, \literalcode{fontFamily}, and \literalcode{fontWeight}.
+\item Stroke dimensions: \literalcode{strokeWidth} and \literalcode{strokeDasharray}.
+\item Stroke ends and joins: \literalcode{strokeLinecap} and \literalcode{strokeLinejoin}.
+\item Text placement: \literalcode{textAnchor} and \literalcode{dominantBaseline}.
+\item Opacity: \literalcode{fillOpacity} and \literalcode{strokeOpacity}.
+\end{itemize}
+Other names, including \literalcode{viewBox}, pass through unchanged.
+This is a fixed mapping, not general camel-case conversion.
+
+\subsection{Markdown: \literalcode{Markdown}}
+The Markdown parser produces a list of tagged block records and can render
+it through \literalcode{Html}. It supports hash-prefixed headings, paragraphs,
+fenced code, block quotations, ordered and unordered lists, task-list
+markers, pipe tables, and thematic breaks. Inline forms include emphasis,
+strong emphasis, strikeout, code spans, links, images, and line breaks.
+The implementation supports these forms without providing full CommonMark
+conformance. Each heading receives a document-unique identifier, called a
+slug. A nonempty slug becomes the heading's HTML \literalcode{id}. The heading
+operations expose these slugs so that a program can construct links to the
+headings.
+\begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
+\toprule Operation & Contract \\\midrule\endhead
+\literalcode{parse source} & Return the block list directly, without an \literalcode{Outcome} wrapper. Heading records receive document-unique slugs. \\
+\literalcode{headings source} & Parse and return heading summaries \literalcode{{level, text, slug}} in document order. \\
+\literalcode{headingsOf blocks} & The same summaries from an already parsed document, including headings within quotations and lists. \\
+\literalcode{blocksToNodes tight blocks} & Convert block records to \literalcode{Html} nodes. When \literalcode{tight} is true, paragraphs emit their inline children without a paragraph element. \\
+\literalcode{toHtmlNodes source} & Parse and convert to an HTML-node list. \\
+\literalcode{toHtml source} & Parse, convert, and render to a string. \\
+\bottomrule
+\end{longtable}
+
+The block forms have the following fields:
+\begin{itemize}
+\item \literalcode{Heading}: \literalcode{level}, \literalcode{inline}, and \literalcode{slug}.
+\item \literalcode{Paragraph}: \literalcode{inline}.
+\item \literalcode{CodeBlock}: \literalcode{lang} and \literalcode{code}.
+\item \literalcode{BlockQuote}: \literalcode{blocks}.
+\item \literalcode{ListBlock}: \literalcode{ordered} and \literalcode{items}.
+\item \literalcode{Table}: \literalcode{align}, \literalcode{header}, and \literalcode{rows}.
+\item \literalcode{ThematicBreak}: no payload fields.
+\end{itemize}
+Each list item has \literalcode{blocks}, \literalcode{task}, and \literalcode{checked} fields.
+Table cells contain inline-node lists; alignment entries are \literalcode{"left"},
+\literalcode{"right"}, \literalcode{"center"}, or \literalcode{"none"}. Each form is
+identified by its string-valued \literalcode{tag} field.
+
+Inline forms are \literalcode{Text} and \literalcode{Code} with \literalcode{content};
+\literalcode{Emph}, \literalcode{Strong}, and \literalcode{Strike} with \literalcode{inline};
+\literalcode{Link} with \literalcode{url} and \literalcode{inline}; \literalcode{Image} with \literalcode{url}
+and \literalcode{alt}; and \literalcode{SoftBreak} and \literalcode{HardBreak}.
+
+Literal HTML in the source is rendered as escaped text.
+The renderer checks URLs with \literalcode{Html.isDangerousUrl}. A rejected URL
+produces a link without \literalcode{href}, or an image's alternative text.
+The URL-check limitations in
+Section~\ref{sec:lib-html} still apply. Unmatched inline delimiters can remain
+text, and an unclosed code fence extends to the end of input; these forms
+do not necessarily produce parsing errors. Heading slugs use ASCII letters
+and digits, spaces, and hyphens, with numeric suffixes distinguishing
+duplicates. The heading summaries provide the resulting slugs for links
+to the rendered headings.
+
+\subsection{Text templates: \literalcode{Template}}
+\label{sec:lib-template}
+A template combines literal text with expressions whose values are
+supplied by a context record. For example, the path \literalcode{user.name}
+selects the field \literalcode{name} from the record in the context's
+\literalcode{user} field. Rendering substitutes these values and evaluates
+the template's conditional and loop forms. A template can be compiled once
+and rendered against several contexts, or compiled and rendered in one call.
+\begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
+\toprule Operation & Contract \\\midrule\endhead
+\literalcode{compile source} & \literalcode{OK template} containing a reusable parsed template, or \literalcode{ERR error} for a detected parse error. \\
+\literalcode{renderCompiled template context} & Render a compiled template against a context record; return \literalcode{OK string} or \literalcode{ERR error}. \\
+\literalcode{render source context} & Compile and render in one call. \\
+\bottomrule
+\end{longtable}
+Import \literalcode{Outcome} to inspect the result. Error records have
+\literalcode{reason} and \literalcode{offset}; missing-variable errors also carry
+\literalcode{path}. Source offsets use UTF-16 positions, though some error cases
+report zero rather than an exact location. The library returns these
+results for the errors it handles explicitly. Ill-typed values or forged
+compiled templates can also cause runtime failures outside that handling.
+
+The template delimiters and control forms are:
+\begin{verbatim}
+{{ expression }}
+{{ expression | safe }}
+{% if expression %}...{% elif expression %}...{% else %}...{% endif %}
+{% for x in expression %}...{% else %}...{% endfor %}
+{# comment #}
+\end{verbatim}
+The \literalcode{elif} and \literalcode{else} branches are optional. A loop
+evaluates its body for each element of a list; its \literalcode{else} branch
+handles the empty list. Within the body, a loop variable takes precedence
+over a context field of the same name when resolving the first component
+of a path. Comments emit no text.
+Expressions include dotted paths, double-quoted strings, numbers, Boolean
+literals, parentheses, comparisons \literalcode{==}, \literalcode{!=}, \literalcode{<},
+\literalcode{>}, \literalcode{<=}, \literalcode{>=}, and \literalcode{and}, \literalcode{or}, \literalcode{not}.
+Precedence from weakest to strongest is \literalcode{or}, \literalcode{and}, \literalcode{not},
+comparison, filters, and primary expressions. Boolean \literalcode{and} and
+\literalcode{or} evaluate both operands when the left operand evaluates
+successfully; they do not have the core language's short-circuit behavior.
+
+Conditions treat false, zero, an empty string, an empty list, and unit as
+false; other values are treated as true. A missing path produces an error.
+An expression can also pass its result through a filter, written after a
+vertical bar. The available filters are:
+\begin{description}
+\item[\literalcode{safe}.] Suppress HTML-text escaping for the interpolation.
+This does not alter security labels or authorize release.
+\item[\literalcode{upper}, \literalcode{lower}.] Convert the value to its output string
+form and change ASCII letter case.
+\item[\literalcode{length}.] Count a string's code units or a list's elements;
+other input kinds return an error.
+\item[\literalcode{default(expression)}.] Evaluate the fallback when the preceding
+expression returns an error. An empty or false successful result is retained.
+This handles any returned expression error, not only missing variables.
+\end{description}
+Ordinary interpolation uses \literalcode{Html.escapeHtml} to escape text
+characters. This operation supplies HTML-text escaping only; quoted
+attributes, URLs, JavaScript, and CSS require rules for their respective
+contexts. Template literal text and \literalcode{safe} output are inserted
+directly, so the template determines where unescaped markup can appear.

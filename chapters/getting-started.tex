@@ -1,0 +1,78 @@
+\section{Introduction to \troupelang}
+\label{sec:start}
+\troupelang\ is a programming language for concurrent and distributed programming with 
+dynamic information flow control. 
+\troupelang\ is a research language, and as such is intended as a playground for research in 
+information flow control.
+
+This edition describes \troupelang\ \guideversion. The date on the title
+page identifies the manual edition. Appendix~\ref{sec:reproduce} describes
+the implementation records and checks associated with its examples.
+
+\subsection{Background and influence}
+The design of \troupelang\ is influenced by a number of programming languages and systems. With respect to 
+security, our design draws heavily on the systems such as Fabric/Jif, LIO, and FLAM.
+With respect to concurrency, the design draws on the systems such as Erlang, Cloud Haskell, and Concurrent ML.
+Finally, our syntax is SML-like.
+
+
+
+\subsection{Intended audience}
+This guide is intended for researchers and graduate-level students\footnote{You have the authors' sympathies if your instructor makes you read this.} interested in \troupelang.
+We assume that the reader is familiar with basic functional programming and the 
+core concepts of language-based information flow control such as noninterference.
+
+The security model used throughout this guide is DC, which combines
+confidentiality and integrity policies. Section~\ref{sec:dlm} describes
+the DLM prototype.
+
+\subsection{Compilation and execution}
+The guide assumes an installed Troupe system. The installation instructions
+in \literalcode{docs/INSTALL.md} specify the required Haskell, Node.js, and
+TypeScript tools. In the implementation directory, the command
+\literalcode{make all} installs dependencies and builds the compiler,
+runtime, libraries, and networking tools. The corresponding individual
+build targets are \literalcode{make compiler}, \literalcode{make rt}, and
+\literalcode{make lib}. Libraries must be rebuilt after a compiler change.
+
+\subsection{A minimal \troupelang\ program}
+We start with an example of a small \troupelang\ program that returns number 42 as its result.
+\begin{verbatim}
+42
+\end{verbatim}
+
+This program can be compiled, executed, and inspected for the return value using the following sequence of shell commands.
+For a source file named \literalcode{program.trp}, run:
+\begin{verbatim}
+./bin/troupec -m program.trp -o out.js
+node rt/built/troupe.mjs -f=out.js --localonly
+...
+>>> Main thread finished with value: 42@{}%{}
+\end{verbatim}
+
+The first command here invokes the \troupelang\ compiler and specifies the generated output file to be {\tt out.js}.
+The second command invokes the Node.js runtime on the generated file. Note the {\tt {-}{-}localonly} flag that
+prevents the runtime from initializing the network layer -- we discuss the network layer in Section~\ref{sec:network}.
+Troupe installation also includes a shell script \code{local.sh} that combines the above two tasks of compiling
+and running the programs.
+\begin{verbatim}
+./local.sh program.trp
+\end{verbatim}
+
+Observe the format of the output value {\tt 42@\{\}\%\{\}}. This value is \emph{labeled} and consists of three
+parts: the base value 42, the security label of the value after the @ sign,
+and the security label of the type after the \% sign. Here, {\tt \{\}} means the lowest security level.
+Section~\ref{sec:dc} introduces the DC label model;
+Section~\ref{sec:monitoring} explains how the monitor propagates these labels.
+
+\subsection{Examples}
+The numbered examples are imported from Troupe's test corpus. Some listings contain
+complete programs; others show the relevant part of a larger example, with
+omitted bindings described in the text. An example marked \emph{rejected}
+illustrates an operation that fails a runtime check. Runtime settings in an
+adjacent \literalcode{.trp.options} file are part of the example.
+
+The source index in Appendix~\ref{sec:reproduce} identifies the complete
+program for each listing. The same appendix describes how to execute these
+programs through Troupe's test harnesses, including their input and runtime
+configuration.

@@ -1,0 +1,324 @@
+\section{Runtime options}
+\label{sec:runtime-options}
+After compilation, a program can be executed by the Node runtime,
+\literalcode{rt/built/troupe.mjs}. Runtime options select the compiled
+file and configure its execution environment, including standard I/O and
+network services. These options apply to the host runtime and all the
+Troupe threads it runs.
+
+The following command executes a compiled program locally and supplies
+two application arguments:
+\begin{verbatim}
+node rt/built/troupe.mjs --file out/program.js --localonly -- arg1 arg2
+\end{verbatim}
+The option \literalcode{--file} selects the compiled JavaScript file, and
+\literalcode{--localonly} disables network creation. The separator
+\literalcode{--} ends the runtime options. The strings after it become
+the program's arguments: in this example, \literalcode{arg1} and
+\literalcode{arg2}. A program obtains them by calling
+\literalcode{getCliArgs authority}. That operation requires root authority
+and returns both the list and its elements at ROOT. Without the separator,
+there are no program arguments.
+
+The file must be compiled before this invocation. Relative command-line
+paths are interpreted from the host's working directory. Browser hosts
+receive configuration through their embedding interface; they do not
+read this Node command line or its local configuration files.
+
+The tables give defaults when an option is omitted. ``Unset'' means that
+no command-line value is supplied; the effective fallback is described in
+the same row or in the configuration subsection. Boolean switches enable a
+feature when present; \literalcode{--no-nmifc} is the supported spelling for
+disabling the default-enabled nonmalleability checks. The switches named
+\literalcode{--no-color} and \literalcode{--no-p2p-circuit} are recognized by their literal
+presence and must be passed using those bare spellings.
+
+\subsection{Program execution}
+\begin{longtable}{P{.29\linewidth}P{.13\linewidth}P{.49\linewidth}}
+\toprule Option & Default & Effect \\\midrule\endhead
+\literalcode{--file PATH}, \literalcode{-f PATH} & Required & Load the compiled main program. A missing option or nonexistent path produces a startup error. \\
+\literalcode{--localonly}, \literalcode{-l} & False & Skip network creation. Local Troupe threads still communicate; remote operations cannot use a network connection. \\
+\literalcode{--persist PATH}, \literalcode{-P PATH} & Unset & Save the main thread's final value to this file and skip network creation. \\
+\literalcode{--timeout SECONDS} & 0 & Request runtime termination after a positive number of seconds. Zero disables the timer. \\
+\literalcode{--timeout-exit-code N} & 124 & Exit code requested when the execution timer fires. Has no effect without a positive timeout. \\
+\literalcode{--result-socket PATH} & Unset & Connect to an existing Unix-domain socket and send newline-delimited JSON lifecycle messages. \\
+\literalcode{--help} & Not requested & Display the command-line parser's option help and exit. \\
+\literalcode{--version} & Not requested & Display the package version found by the command-line parser, or \literalcode{unknown} when none is found. This is not a source-revision identifier. \\
+\bottomrule
+\end{longtable}
+
+\paragraph{Execution timer.}
+The timeout is an event-loop timer installed after startup and the initial
+scheduler call. It is not a hard wall-clock limit on compilation, network
+startup, or an uninterrupted scheduler turn. When it fires, the runtime
+reports the timeout, sends a process-exit event if a result channel exists,
+performs cleanup, and requests host termination. An independently enforced
+execution limit requires an external supervisor, such as the one used by
+the test harness.
+
+\paragraph{Result channel.}
+A host application can observe the runtime's completion through the
+Unix-domain socket selected by \literalcode{--result-socket}. The runtime
+sends one JSON object per line. The \literalcode{main-thread-result}
+event carries the printed labeled value. The \literalcode{process-exit}
+event carries an exit code and an optional reason. Setting \literalcode{--result-socket} suppresses the ordinary
+console copy of the main-thread result. Connection or write failures are
+reported as warnings; the channel does not guarantee delivery. In the
+current implementation the console copy remains suppressed even if the
+configured socket cannot be connected. This channel serves host supervision
+and operates separately from the program's standard-I/O channel.
+
+\paragraph{Persistence of the main result.}
+The option \literalcode{--persist PATH} requires a nonempty file path; the short form is
+\literalcode{-P PATH}, and both names accept an equals form. The parent directory
+must exist. On normal main-thread completion, the Node store writes the
+serialized final value to that path, replacing an existing file. The result
+retains its security labels, including completion dependencies. Persistence
+does not encrypt the file. The option also skips network creation.
+
+This explicit output path differs from the name-based program operations
+\literalcode{save (auth, name, value)} and \literalcode{restore name}, described in
+Section~\ref{sec:advanced-persistence}. A main thread that fails or never
+returns does not produce a normal result to save.
+
+\subsection{Security policy and label formatting}
+The runtime enforces information-flow checks during execution. The
+following options configure those checks and the policies assigned to
+external interfaces. Label formatting controls only how labels are printed;
+it does not change the selected model or its judgments.
+\begin{longtable}{P{.29\linewidth}P{.13\linewidth}P{.49\linewidth}}
+\toprule Option & Default & Effect \\\midrule\endhead
+\literalcode{--nmifc} & True & Apply the additional nonmalleability checks in downgrade judgments. Use \literalcode{--no-nmifc} to disable them. \\
+\literalcode{--pini} & False & Globally reset a thread's blocking label to its current PC on function returns, before restoring the caller's saved PC. \\
+\literalcode{--stdiolev LABEL} & ROOT & Set the initial standard-I/O channel policy and the fixed ceiling for later authorized channel-level requests. \\
+\literalcode{--trustmap PATH}, \literalcode{--tm PATH} & Unset & Select the JSON trust-assignment file. Otherwise try \literalcode{trustmap.json} in the working directory. \\
+\literalcode{--rspawn} & False & Permit incoming remote-spawn requests. This does not bypass incoming-label checks or grant a sender local authority. \\
+\literalcode{--label-format FORMAT} & \literalcode{v1} & Choose the DC label printer's format: \literalcode{v1}, \literalcode{v2}, or \literalcode{v2-full}. \\
+\bottomrule
+\end{longtable}
+
+The option \literalcode{--no-nmifc} disables the extra robustness and transparency guards; it
+does not disable the runtime's other authority, dimension, or flow checks.
+The ordinary examples in this guide retain nonmalleability enforcement.
+The option \literalcode{--pini} changes progress-dependency propagation throughout
+the run. Its global behavior differs from the scoped, authority-checked
+construct \literalcode{pini auth in ... end}.
+
+A label supplied to \literalcode{--stdiolev} uses the selected model's label
+parser. The shell argument must be quoted to preserve spaces and
+metacharacters, and must omit the source language's enclosing backticks.
+For DC, an invocation can specify the channel as follows:
+\begin{verbatim}
+node rt/built/troupe.mjs -f out/program.js --localonly \
+  --stdiolev '<alice;alice>'
+\end{verbatim}
+An invalid label is a startup error. The default channel policy is ROOT, rather than flow bottom. With DC,
+ROOT permits maximal confidentiality but requires root integrity. The startup policy
+also limits later requests made through \literalcode{setStdioLevel} and
+\literalcode{freadlnAtLevel}: it must act for each requested policy.
+Changing the current channel policy does not change this original bound.
+Section~\ref{sec:advanced-io} explains how these policies affect input and
+output.
+
+Label presentation is independent of model selection. For DC, the format
+\literalcode{v1} uses legacy tagset shorthand where available, and \literalcode{v2} uses DC
+notation with null components elided, and \literalcode{v2-full} prints explicit
+components. The DLM model has its own printer; these DC formatting choices do not
+provide alternative DLM representations. Model selection is described below.
+
+\subsection{Node identity and network transport}
+A networked runtime needs an identity and a way to reach other nodes.
+The identity distinguishes the node from its peers; the transport
+configuration determines which connections it can establish. Trust in a
+peer's security claims is configured separately through the trustmap.
+Giving a node an alias or a relay address does not grant that trust.
+\begin{longtable}{P{.29\linewidth}P{.13\linewidth}P{.49\linewidth}}
+\toprule Option & Default & Effect \\\midrule\endhead
+\literalcode{--id PATH}, \literalcode{-i PATH} & Unset & Read the JSON node identity, including its private key. With no supplied key, network startup generates a fresh Ed25519 key. \\
+\literalcode{--aliases PATH}, \literalcode{-a PATH} & Unset & Read the JSON name-to-peer-identifier map used for names beginning with \literalcode{@}. No implicit aliases file is loaded. \\
+\literalcode{--port N} & 0 & TCP listening port on all IPv4 interfaces. Zero requests an operating-system-assigned port. \\
+\literalcode{--relay ADDRESS ...} & Unset & Supply relay multiaddresses, overriding file-based relay configuration. The option accepts an array and may be repeated. \\
+\literalcode{--relay-only} & False & Disable DHT, mDNS, and bootstrap discovery. Retains the TCP and WebSocket transports; it is not a prohibition on all direct connections. \\
+\literalcode{--start-relay PORT} & Unset & Run a relay service with an additional WebSocket listener on this port; requires \literalcode{--id}. \\
+\literalcode{--disable-relay} & False & Omit the circuit-relay transport, relay listen addresses, and relay keepalive setup. Direct transports remain. \\
+\literalcode{--no-p2p-circuit} & False & Omit circuit-relay listen addresses and their reservations. A diagnostic switch for reservation-failure tests; unlike \literalcode{--disable-relay}, it retains the relay transport. \\
+{\small\literalcode{--relay-fault-tolerance}} \literalcode{MODE} & \literalcode{no-fatal} & Select the libp2p transport manager's startup fault policy: \literalcode{no-fatal} or \literalcode{fatal}. This is not a message-delivery guarantee. \\
+\bottomrule
+\end{longtable}
+
+The option \literalcode{--start-relay} requires an integer port from 0 through 65535; zero
+requests a dynamically assigned port. Relay nodes disable peer discovery. The library
+\literalcode{P2PRelayControl} exposes their control operations. The main
+Troupe program is still required.
+
+The command-line parser rejects these combinations:
+\begin{itemize}
+\item \literalcode{--disable-relay} with \literalcode{--relay} or \literalcode{--relay-only}.
+\item \literalcode{--relay-only} with \literalcode{--no-p2p-circuit}.
+\item Relay-server mode (\literalcode{--start-relay}) requires \literalcode{--id}.
+It cannot be combined with a configured client relay, local-only execution,
+or either relay-disabling switch (\literalcode{--disable-relay} and
+\literalcode{--no-p2p-circuit}).
+\end{itemize}
+The runtime constructs a listen address for each configured relay. Its explicit keepalive loop currently starts only for the first
+relay, so reservation maintenance differs between the configured addresses.
+
+\subsection{File-service configuration}
+The \literalcode{SimpleFileIO} library accesses files through a native
+service rooted at a chosen directory. Its path arguments are interpreted
+relative to that root, which can be set with the following option.
+\begin{longtable}{P{.29\linewidth}P{.13\linewidth}P{.49\linewidth}}
+\toprule Option & Default & Effect \\\midrule\endhead
+\literalcode{--io-root DIR} & Unset & Limit the \literalcode{SimpleFileIO} native service to this directory subtree. Create the directory if needed and resolve its real path. \\
+\bottomrule
+\end{longtable}
+Without an explicit root, the first use of the service creates a fresh
+scratch directory under the operating system's temporary directory.
+The service checks the requested path and resolves its existing ancestors
+to reject paths that leave the chosen root.
+
+This directory restriction applies only to the simple file service.
+Loading a compiled program, reading configuration, and saving or restoring
+persistent values use separate interfaces and are not restricted by
+\literalcode{--io-root}. The file service's provisional authority
+and labeling policy is described in Section~\ref{sec:library-host}.
+
+\pagebreak
+\subsection{Diagnostics and output}
+All Boolean diagnostics below default to false.
+\begin{longtable}{P{.40\linewidth}P{.54\linewidth}}
+\toprule Option & Effect \\\midrule\endhead
+\literalcode{--debug}, \literalcode{-d} & Enable general runtime debug logging in the components that consult this option. \\
+\literalcode{--debugsandbox} & Enable sandbox logging. \\
+\literalcode{--debugmailbox} & Enable mailbox-processing logging. \\
+\literalcode{--debugp2p} & Enable network logging. \\
+\literalcode{--debugquarantine} & Enable quarantine and incoming-label diagnostics. \\
+\literalcode{--explain}, \literalcode{-e} & Add explanations when the reported runtime error supplies one. It does not synthesize an explanation for every error. \\
+\literalcode{--showStack}, \literalcode{--ss} & Print the existing Troupe stack dump to standard error for reported thread errors and trapped handler or sandbox warnings. Disabled by default; recovery behavior is unchanged. \\
+\literalcode{--no-color} & Disable configured colored output. A nonempty \literalcode{NO_COLOR} environment variable has the same effect. \\
+\bottomrule
+\end{longtable}
+Two further Boolean switches, also false by default, control runtime notices:
+\begin{description}
+\item[\literalcode{--suppress-local-info-message}.]
+Suppress the message announcing that network creation is skipped; other
+diagnostics remain enabled.
+\item[\literalcode{--suppress-main-thread-finished-message}.]
+Suppress the console summary of the main thread's result; ordinary program
+output remains enabled.
+\end{description}
+Source excerpts and source positions in an error depend on source metadata
+in the compiled artifact and on the source file still being readable.
+The diagnostic settings leave the information-flow policy unchanged.
+
+\subsection{Configuration files and precedence}
+\label{sec:runtime-files}
+Some configuration is read from JSON files. A file may be selected
+explicitly by an option, such as \literalcode{--trustmap}, or found at a
+fixed location, such as \literalcode{.labelmodel} in the working directory.
+The search rules differ between files; they are described below together
+with the effect of a missing or invalid file.
+
+\paragraph{Label-model selection: \literalcode{.labelmodel}.}
+The Node host reads exactly \literalcode{.labelmodel} in its working directory
+before initializing the label implementation. It does not search parent
+directories or infer the selection from the source file's location. The
+file contains a JSON object with one field:
+\begin{verbatim}
+{"model":"dc"}
+\end{verbatim}
+The other current model name is \literalcode{dlm}. Absence selects \literalcode{dc};
+invalid JSON, an invalid object shape, extra fields, or an unknown model
+name cause startup failure. The selected model is fixed for the host runtime
+and all its Troupe threads. There is no runtime CLI model-selection flag,
+per-thread override, or hot reload of this file. The file selects an
+implementation already provided by the runtime; it cannot install one dynamically.
+
+\paragraph{Trust assignments.}
+The option \literalcode{--trustmap PATH} takes precedence over \literalcode{trustmap.json} in the
+working directory. With neither, the initial map is empty. The JSON is an
+array of entries with fields \literalcode{id} and \literalcode{level}; \literalcode{id} is a
+peer identifier, and \literalcode{level} uses the selected model's JSON label
+encoding, not a quoted source literal. For example, the following DC entry
+assigns \literalcode{<alice;alice>} to a placeholder peer identifier:
+\begin{verbatim}
+[
+  {"id":"PEER_ID",
+   "level":{"confidentiality":[["alice"]],"integrity":[["alice"]]}}
+]
+\end{verbatim}
+The example assigns Alice's confidentiality and integrity policy to the
+named peer. Within each component, an inner list denotes a disjunction of its
+principals, and the outer list conjoins those clauses. For example,
+\literalcode{[["alice", "bob"], ["carol"]]} represents
+$(\mathit{alice}\lor\mathit{bob})\land\mathit{carol}$.
+An empty outer list denotes true; a component containing an empty clause
+denotes false. DLM configurations require the
+DLM JSON encoding; DC JSON objects are not automatically translated by the
+trustmap loader. Use the existing multinode configuration tools for the
+model-specific encoding.
+
+Local-node trust is ROOT; an unlisted remote peer receives NULL. Duplicate
+identifiers in a loaded array keep the last entry. The current loader logs
+file, JSON, or label-decoding failures and continues with the existing map,
+which is empty at initial startup. Such a diagnostic indicates that the
+requested trust configuration was not loaded, even though startup
+continues. The file is read once during startup. Editing it while the runtime is
+running does not change the loaded assignments.
+
+\paragraph{Aliases and identity.}
+The file selected by \literalcode{--aliases} is a JSON object mapping names without
+\literalcode{@} to peer-identifier strings. A program's \literalcode{@server} looks up
+the key \literalcode{server}. These are naming bindings, not trust assignments.
+Missing or malformed explicitly selected alias files fail while loading.
+
+The file selected by \literalcode{--id} is JSON containing the identity's
+\literalcode{privKey} in base64-encoded protobuf form. The runtime derives the
+network identity from that private key. Failure to read or parse the file
+is a startup error; failure to decode a supplied key is a network-startup
+error. A JSON object lacking a private key currently falls back to fresh
+key generation. Identities should be created with the repository's identity
+tooling or multinode harness, which generates the required key representation.
+
+At this step, you can pass the generated JSON file
+as an argument to Troupe runtime, using the \verb+--id+ flag.
+Section~\ref{sec:network} describes the distributed examples and their
+node configurations.
+
+\paragraph{Relay configuration: \literalcode{p2pconfig.json}.}
+Configuration is selected in this order: a nonempty \literalcode{--relay}
+command-line list, then
+\literalcode{p2pconfig.json} in the working directory, then the same file at the
+Troupe installation root, then no configured relay. The file's relevant
+field is \literalcode{relays}, an array of multiaddress strings:
+\begin{verbatim}
+{"relays":[]}
+\end{verbatim}
+An explicit empty array in the working-directory file selects no relays
+and prevents fallback to the installation file. Missing or syntactically
+invalid files allow fallback; malformed JSON is logged when the logger is
+available. The loader does not validate the array's element types at this
+stage. The file does not configure the built-in known-node list or peer
+trust. The option \literalcode{--disable-relay} disables relay use despite these defaults.
+
+\paragraph{Program dependencies and installed artifacts.}
+A compiled program with local-module dependencies records a
+\literalcode{.deps.json} path. The runtime uses that file to map module content
+hashes to the program's local compiled module files. It must remain
+available during execution; it is not replaced by a global search path or
+by downloading code from a sender. Pins must be maintained through the
+compiler's \literalcode{--update-deps} operation, as described in Section~\ref{sec:compiler-options}.
+Standard libraries load from \literalcode{lib/out} under the Troupe installation;
+the runtime service loads from \literalcode{trp-rt/out}. Native modules instead
+come from the host's registered implementations.
+
+\paragraph{Environment and installation root.}
+The Node runtime first locates its installation relative to its own files
+and checks for the \literalcode{.troupe-root} marker. Only when that fails does it
+use \literalcode{TROUPE}. Setting \literalcode{TROUPE} therefore does not override a
+successfully self-located checkout. The root supplies libraries, the runtime
+service, the compiler subprocess used for mobile code, and the fallback
+relay configuration. The environment variable \literalcode{NO_COLOR}, when nonempty, disables color; an
+empty value does not. The ordinary operating-system environment still
+controls Node and filesystem behavior, but the runtime has no general
+mapping from environment variables to all the options above.

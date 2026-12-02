@@ -1,0 +1,169 @@
+\section{Information-flow monitoring}
+\label{sec:monitoring}
+Troupe implements dynamic information flow control. 
+%
+Information flow violations result in termination of a process,
+unless the process is sandboxed.
+
+Every value in Troupe is \emph{deeply labeled} with confidentiality
+and integrity levels. The security level of
+a value specifies the confidentiality and integrity policy of the
+value. A tuple or list has an outer classification, and its elements
+retain their own classifications. A closure similarly captures labeled
+values. Changing an outer classification leaves these nested labels intact.
+
+\subsection{Value and type labels}
+Troupe uses the syntax \textcode{$\mathit{v}$@$\mathit{\ell_{\mathit{val}}}$\%$\mathit{\ell_{\mathit{type}}}$} to
+denote that the value $\mathit{v}$ has security level
+$\mathit{\ell_{\mathit{val}}}$, and the information about the type of this value is labeled at $\mathit{\ell_{\mathit{type}}}$. With the default initial control
+labels, a fresh numeric constant has bottom value and type labels. The
+label printer can use legacy braces or explicit DC syntax; these are
+spellings of labels, not different execution modes.
+Section~\ref{sec:corners} distinguishes the four DC corner labels.
+
+The value label protects the contents. The type label protects information
+revealed by determining the runtime shape or type. A value can therefore
+have a public shape while its payload remains restricted.
+
+This section presents examples of label propagation via explicit flows, implicit flows, and
+finally via termination and blocking.
+
+\paragraph{Explicit flows}
+The following example shows how to create labeled values and how explicit dependencies are propagated.
+\guideexample{tests/rt/pos/ifc/infoflow01.trp}{Addition propagates both operand labels to the result.}
+\begin{verbatim}
+30@{alice,bob}%{}
+\end{verbatim}
+
+\paragraph{Relationship between type and value labels}
+Observe how the result of this computation is labeled with 
+the level \lev{\tag{alice, bob}}, but the type label is \lev{}.
+Because information about the value is more precise than the information about the type, it holds that 
+$\ell_{\mathit{type}} \sqsubseteq \ell_{\mathit{val}}$.
+
+\paragraph{Implicit flows}
+Conditionals propagate the flows as well:
+\guideexample{tests/rt/pos/ifc/infoflow02.trp}{The branch condition labels both the result and its type.}
+\begin{verbatim}
+1@{alice}%{alice}
+\end{verbatim}
+Observe how the final value carries the dependency of the 
+branch that has been chosen here. Because of the dynamic nature of type checking,
+we also carry the information about the chosen branch into the type label.
+
+\subsection{Program counter and blocking label}
+In addition to tracking implicit flows via control flow, Troupe also 
+tracks possible leaks via program termination or blocking.
+The sources of blocking are all synchronous operations such as receive statements or reading from standard input.
+Each thread has two runtime labels: the program counter label $\pc$, and
+the blocking (termination) label $\bl$. It is always the case that
+$\pc~\sqsubseteq~\bl$. To view the labels there is a
+helper internal function \code{debugpc ()}.
+
+Their roles are as follows:
+\begin{description}
+ \item[Program counter $\pc$.] This label records control dependencies,
+ including choices that affect side effects and created values.
+ \item[Blocking label $\bl$.] This label retains dependencies affecting
+ whether execution reaches a later point, including possible blocking and failure.
+\end{description}
+Each call to \code{debugpc} prints out the information about the process identifier,
+the pc label, and the blocking label.
+\paragraph{Implicit flows and type labels}
+Type labels of values created in branches are also tainted by the pc-label.
+Operations that check the type label, e.g., arithmetics or pattern
+matching, use the information in the type label to appropriately taint the blocking level.
+The following example combines arithmetic dependencies with a branch on
+\literalcode{c}. Its call to \literalcode{printWithLabels} prints the computed
+value and its labels; the final call to \literalcode{debugpc} displays the
+control labels after the conditional.
+\guideexample{tests/rt/pos/ifc/tlev01.1.trp}{Arithmetic and branch selection propagate distinct dependencies.}
+\begin{verbatim}
+52@{alice,bob,charlie}%{charlie}
+\end{verbatim}
+The sum depends explicitly on both \literalcode{x} and \literalcode{y}.
+The branch is selected using \literalcode{c}, so the result and its type
+also depend on Charlie. A branch that chooses between a number and a
+string can reveal its condition through the type alone.
+The example uses flow top for its diagnostic output channel;
+Section~\ref{sec:diagnostics} explains this choice.
+
+In the arithmetic-and-branch example, the pc label after the conditional
+statement is lowered back to \lev{}, but the blocking label remains tainted
+with the label of the branch. The distinction between the two labels
+is helpful when declassifying the blocking label (cf. Section~\ref{sec:progress}).
+Even if a particular run terminates, the decision whether it reached a later
+send can depend on the branch.
+
+This distinction also matters when a program is allowed to release
+information. Making a value public does not necessarily make it safe to
+send a public message afterwards: the blocking label can still record a
+secret-dependent decision about whether that send is reached. Troupe
+therefore provides separate operations for changing a value's label and
+for changing the blocking label. Section~\ref{sec:progress} describes the
+latter operations; they leave the labels on the thread's values intact.
+
+\subsection{Diagnostic output}
+\label{sec:diagnostics}
+The operation \literalcode{print} produces ordinary program output, while
+\literalcode{printWithLabels} includes the labels. The expression
+\literalcode{levelOf v} observes a value's label, and
+the operation \literalcode{debugpc ()} displays the current control state.
+These operations supply no authority for a flow rejected by the monitor.
+
+\subsection{Output and observable failure}
+A write is checked against the output channel's label, accounting for both
+the value and the thread's relevant control dependency. The option
+\literalcode{--stdiolev} selects the channel policy against which this check
+is performed.
+
+The default Node terminal channel is ROOT. In this configuration the
+monitor treats the terminal as able to receive confidential information,
+provided that the output satisfies ROOT's integrity requirement. To model
+a public output channel with strongest integrity, the runtime can instead
+be started with flow bottom as its \literalcode{--stdiolev}. A write of
+Alice-confidential data then fails its channel check. Changing the option
+changes the channel policy; it does not change the label on that data.
+Examples may select a channel policy in an adjacent
+\literalcode{.trp.options} file, whose settings are applied when the example
+is checked. Section~\ref{sec:runtime-options} gives the option forms.
+
+The arithmetic-and-branch example uses flow top for its diagnostic
+channel. Its inputs introduce Alice's, Bob's, and Charlie's influence, so
+the resulting output need not satisfy the default channel's strongest
+integrity requirement. Every data label flows to top, allowing the example
+to display that result with its labels. This configuration treats the
+channel as maximally confidential and permits arbitrary influence; it
+does not model public output. Input channels also
+have policies: reading from a channel carries its policy into the
+computation.
+
+A failed check normally reports an error in the affected thread. Whether
+an operation succeeds can itself depend on protected information. For
+example, a type check may succeed in one secret-selected branch and fail
+in another. The monitor records the information used by the check before
+deciding its outcome, so subsequent execution must account for the
+dependency on success or failure.
+Network failures have additional protocol behavior and are discussed
+separately in Section~\ref{sec:network}.
+
+\paragraph{Implementation note}
+\troupelang\ implements information flow enforcement via inlining.
+
+\subsection{Scope of the security claims}
+The checks in this guide describe the implemented monitor and executable
+examples. The formal development proves a security theorem for its modeled
+machine and includes receive constructions. These results have the
+following limits:
+\begin{itemize}
+\item Regression tests establish observations for the tested programs,
+not security for all programs or hosts.
+\item The formal result does not by itself establish a compiler/runtime
+refinement theorem or a distributed nonmalleability theorem.
+\item A host administrator who can inspect plaintext is outside the
+protection provided by these results.
+\end{itemize}
+
+The following chapter describes the authority required to change these
+labels, including the distinction between changing a value and changing
+the progress dependency recorded by the blocking label.

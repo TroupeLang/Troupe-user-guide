@@ -1,0 +1,217 @@
+\section{Durations, dates, and time}
+\label{sec:library-time}
+The \literalcode{Duration} module represents spans of time, such as a delay
+or the difference between two clock readings. The \literalcode{Time} module
+represents the readings themselves as instants, measured in milliseconds
+from the Unix epoch. It also converts instants to calendar dates and times
+of day, either in UTC or at a fixed offset from UTC.
+
+These representations use ordinary immutable records with numeric fields.
+For calendar values, the caller must supply integral components. The
+validating constructors check component ranges but do not check integrality.
+
+\subsection{Duration}
+A duration has the form \literalcode{{tag = "Duration", ms = milliseconds}}.
+Its millisecond count can be negative or fractional; the constructors and
+arithmetic impose neither an integer nor a nonnegative restriction.
+\begin{description}
+\item[\literalcode{fromMillis ms}, \literalcode{fromSeconds s}.]
+Construct a span in the indicated unit; seconds are multiplied by 1000.
+\item[\literalcode{fromMinutes m}, \literalcode{fromHours h}.]
+Construct spans using 60 seconds per minute and 60 minutes per hour.
+\item[\literalcode{toMillis d}, \literalcode{toSeconds d}.]
+Extract milliseconds, or divide by 1000 and round down. In particular,
+the expression \literalcode{toSeconds (fromMillis (-1))} is $-1$, not zero.
+\item[\literalcode{addDuration d1 d2}, \literalcode{subDuration d1 d2}.]
+Add spans, or subtract the second from the first.
+\item[\literalcode{scale d n}.] Multiply the span by \literalcode{n}.
+\item[\literalcode{compareDuration d1 d2}.]
+Return $-1$ when the first span's signed millisecond count is smaller,
+$0$ when the counts are equal, or $1$ when the first is greater.
+\item[\literalcode{isZero d}, \literalcode{isNegative d}, \literalcode{absDuration d}.]
+Test for zero or a negative span, or take its absolute value.
+\item[\literalcode{zero}, \literalcode{second}, \literalcode{minute}, \literalcode{hour}.]
+Represent spans of 0, 1000, 60000, and 3600000 milliseconds.
+\item[\literalcode{formatDuration d}.]
+Format hours, minutes, and seconds, omitting leading zero units and the
+fractional second. A negative span receives a leading minus sign, so a
+negative subsecond span formats as \literalcode{"-0s"}.
+\end{description}
+
+\subsection{Time: instants and elapsed time}
+An instant contains \literalcode{{tag = "Instant", epochMs = milliseconds}},
+measured from 1970-01-01 at 00:00:00 UTC.
+\begin{description}
+\item[\literalcode{now ()}.] Read the host wall clock. This is not a monotonic
+clock and is not an allowed effect inside a receive guard.
+\item[\literalcode{fromEpochMillis ms}, \literalcode{toEpochMillis t}.]
+Construct an instant from epoch milliseconds or extract that count.
+\item[\literalcode{addToInstant t d}, \literalcode{subFromInstant t d}.]
+Add or subtract a duration from an instant.
+\item[\literalcode{diff t1 t2}.]
+Return the duration \literalcode{t1 - t2}; it is negative when the first instant
+precedes the second.
+\item[\literalcode{compareInstant t1 t2}, \literalcode{isBefore t1 t2}, \literalcode{isAfter t1 t2}.]
+A call to \literalcode{compareInstant} returns $-1$ if the first instant
+precedes the second, $0$ if they agree, or $1$ if the first follows the
+second. The functions \literalcode{isBefore} and \literalcode{isAfter} return
+the corresponding Boolean comparisons; both are false for equal instants.
+\item[\literalcode{sleepFor d}.]
+Suspend the current thread using \literalcode{sleep d.ms}. This does not establish
+that another thread has completed its work.
+\item[\literalcode{measure f}.]
+Measure a call to \literalcode{f ()} using the wall clock.
+Return the pair \literalcode{(result, duration)}. Clock adjustments can affect the span;
+this operation does not use \literalcode{getNanoTime}.
+\end{description}
+The following excerpt measures a sleep by reading the wall clock before
+and after it. The complete example imports \literalcode{Time} and
+\literalcode{Duration} and checks duration arithmetic before these lines.
+The guide runs that complete fixture.
+\guideexample[firstline=20,lastline=27,firstnumber=20]{tests/lib/Time.trp}{The program measures a sleep using the wall clock (excerpt).}
+
+\subsection{Time: calendar dates}
+A date contains fields \literalcode{year}, \literalcode{month}, and \literalcode{day}, with
+\literalcode{tag = "Date"}. Months are numbered 1--12. Calendar calculations use
+Gregorian leap-year rules.
+\begin{description}
+\item[\literalcode{isLeapYear y}, \literalcode{daysInMonth y m}.]
+Test the Gregorian leap-year rule or return the number of days in month
+\literalcode{m}. The operation \literalcode{daysInMonth} requires a month in 1--12.
+\item[\literalcode{isValidDate y m d}.]
+Check that the month and day fit the calendar. No year bound is imposed.
+\item[\literalcode{dateFromYMD y m d}, \literalcode{tryDateFromYMD y m d}.]
+The first constructor skips checks. The second checks the ranges,
+returning \literalcode{SOME date} on success or \literalcode{NONE} on failure.
+\item[\literalcode{dateFromInstant t}, \literalcode{dateToday ()}.]
+Obtain the UTC date of an instant or of the current wall-clock reading.
+\item[\literalcode{year d}, \literalcode{month d}, \literalcode{day d}.]
+Extract the corresponding component.
+\item[\literalcode{dayOfYear d}.]
+Return the one-based day number, from 1 through 365 or 366.
+\item[\literalcode{dayOfWeek d}.]
+Compute a weekday with Sunday represented by 0. The current implementation
+uses a signed remainder, so sufficiently early dates before the Unix epoch
+can produce a negative result instead of a number in 0--6.
+\item[\literalcode{addDays d n}.] Shift a date by \literalcode{n} days.
+\item[\literalcode{addMonths d n}, \literalcode{addYears d n}.]
+Shift calendar months or years, clamping the day to the last day of the
+resulting month when necessary. The current \literalcode{addMonths} calculation
+has an incorrect year adjustment when the resulting total month index is
+negative, so transitions into negative calendar years can produce an
+incorrect year.
+\item[\literalcode{diffDays d1 d2}.]
+Return the signed number of days in the first date minus the second.
+\item[\literalcode{compareDate d1 d2}.]
+Return $-1$ when the first date precedes the second, $0$ when the dates
+agree, or $1$ when the first follows the second.
+\item[\literalcode{dateIsBefore d1 d2}.]
+Test whether the first date strictly precedes the second.
+\item[\literalcode{dateIsAfter d1 d2}.]
+Test whether the first date strictly follows the second.
+\end{description}
+The exported month constants \literalcode{january}, \literalcode{february}, \literalcode{march},
+\literalcode{april}, \literalcode{may}, \literalcode{june}, \literalcode{july}, \literalcode{august},
+\literalcode{september}, \literalcode{october}, \literalcode{november}, and \literalcode{december}
+are 1 through 12. The weekday constants are \literalcode{sunday} (0),
+\literalcode{monday} (1), \literalcode{tuesday} (2), \literalcode{wednesday} (3),
+\literalcode{thursday} (4), \literalcode{friday} (5), and \literalcode{saturday} (6).
+
+\subsection{Time: dates with a time of day}
+A \literalcode{DateTime} record has date fields plus \literalcode{hour}, \literalcode{minute},
+\literalcode{second}, and \literalcode{ms}. The date/time-to-instant conversions interpret
+these fields as UTC; the record itself contains no timezone.
+\begin{description}
+\item[\literalcode{dateTimeFromComponents y m d h min s ms}.]
+Construct a record without validation.
+\item[\literalcode{isValidDateTime y m d h min s ms}.]
+Check the date and ranges: hours 0--23, minutes and seconds 0--59, and
+milliseconds 0--999. Leap seconds are not accepted.
+\item[\literalcode{tryDateTimeFromComponents y m d h min s ms}.]
+Apply the checks above. Success returns \literalcode{SOME datetime}; failure
+returns \literalcode{NONE}.
+\item[\literalcode{dateTimeFromInstant t}, \literalcode{dateTimeToInstant dt}.]
+Convert between an instant and UTC calendar components.
+\item[\literalcode{dateTimeNow ()}.] Obtain the current UTC date and time.
+\item[\literalcode{hourOf dt}, \literalcode{minuteOf dt}, \literalcode{secondOf dt}, \literalcode{millisecondOf dt}.]
+Extract the time-of-day fields. The ordinary \literalcode{year}, \literalcode{month}, and
+\literalcode{day} accessors also read the date fields of this record.
+\item[\literalcode{dateOfDateTime dt}, \literalcode{dateTimeFromDate d h min s ms}.]
+Extract a date, or combine a date with time-of-day components without
+validation.
+\item[\literalcode{compareDateTime dt1 dt2}.]
+Compare the two dates and times as UTC instants. Return $-1$ when the first
+precedes the second, $0$ when they agree, or $1$ when the first follows the
+second.
+\item[\literalcode{dateTimeIsBefore dt1 dt2}, \literalcode{dateTimeIsAfter dt1 dt2}.]
+Return whether the first date and time precedes or follows the second,
+respectively, interpreting both as UTC. Both return false when they agree.
+\end{description}
+
+\subsection{Time: formatting and parsing}
+The formatting functions produce date and time strings in the forms shown
+below. The corresponding parsers return outcomes, with a diagnostic when
+the required form or calendar components are invalid.
+\begin{description}
+\item[\literalcode{formatDateISO d}.]
+Produce \literalcode{YYYY-MM-DD}, padding the year to a minimum of four characters.
+\item[\literalcode{formatDateTimeISO dt}, \literalcode{formatInstantISO t}.]
+Produce \literalcode{YYYY-MM-DDTHH:mm:ss.sssZ}; an instant is converted to UTC
+components first. Formatting a plain \literalcode{DateTime} appends \literalcode{Z}
+without performing a timezone conversion.
+\item[\literalcode{parseDateISO s}.]
+Parse a date from the first ten characters, in \literalcode{YYYY-MM-DD} form.
+Success returns \literalcode{OK date}; failure returns \literalcode{ERR diagnostic}.
+\item[\literalcode{parseDateTimeISO s}, \literalcode{parseInstantISO s}.]
+Parse the first 24 characters in the UTC format shown above, returning
+an outcome containing calendar components or an instant. These require
+exactly three fractional digits and the literal \literalcode{Z} at that position;
+they do not parse numeric timezone offsets.
+\end{description}
+The parsers check a minimum length and accept trailing characters. A caller
+requiring a match of the entire input must also check its length. Parsing
+accepts exactly four year digits, so formatting and parsing need not round
+trip for negative years or years exceeding four digits. The module
+\literalcode{Outcome} must be imported to match \literalcode{OK} and \literalcode{ERR}.
+
+\subsection{Time: fixed-offset zones}
+A timezone is \literalcode{{tag = "TimeZone", offsetMinutes, name}}. An offset
+is the number of minutes to add to UTC to obtain local time. It remains
+fixed: these values contain no daylight-saving transitions, location
+database, or historical rules. Thus a value using \literalcode{cet} retains that
+offset instead of switching automatically to \literalcode{cest}.
+\begin{description}
+\item[\literalcode{tzFromOffset minutes}, \literalcode{tzFromOffsetHours hours}.]
+Create a fixed offset. Its derived name has the form \literalcode{"UTC+05:30"}.
+The constructors do not validate offset bounds.
+\item[\literalcode{tzOffsetMinutes tz}, \literalcode{tzOffsetHours tz}, \literalcode{tzName tz}.]
+Extract the offset or name. Hours use floor division: an offset of $-90$
+minutes gives $-2$ hours.
+\item[\literalcode{instantToZoned t tz}, \literalcode{zonedToInstant zdt}.]
+Convert between an instant and a record containing local \literalcode{dateTime}
+fields plus a \literalcode{zone}. The inverse subtracts that zone's offset.
+\item[\literalcode{zonedNow tz}.] Obtain the current instant in that offset.
+\item[\literalcode{toZone zdt tz}.]
+Preserve the represented instant and express it using a different offset.
+\item[\literalcode{toUTC zdt}.]
+Return plain UTC date/time components, not a zoned record.
+\item[\literalcode{zonedDateTime zdt}, \literalcode{zonedTimeZone zdt}.]
+Extract the local date/time or zone.
+\item[\literalcode{formatZonedDateTimeISO zdt}.]
+Format local components followed by a numeric offset, for example
+\literalcode{2026-12-02T09:00:00.000+01:00}. Zero offset is written
+\literalcode{+00:00}, not \literalcode{Z}.
+\end{description}
+The supplied constants have these fixed offsets in hours:
+\begin{center}
+\begin{tabular}{ll}
+\textbf{Constants} & \textbf{Offset from UTC} \\
+\literalcode{utc}, \literalcode{gmt} & 0 \\
+\literalcode{est}, \literalcode{edt} & $-5$, $-4$ \\
+\literalcode{cst}, \literalcode{cdt} & $-6$, $-5$ \\
+\literalcode{mst}, \literalcode{mdt} & $-7$, $-6$ \\
+\literalcode{pst}, \literalcode{pdt} & $-8$, $-7$ \\
+\literalcode{cet}, \literalcode{cest} & $+1$, $+2$ \\
+\literalcode{jst} & $+9$ \\
+\end{tabular}
+\end{center}

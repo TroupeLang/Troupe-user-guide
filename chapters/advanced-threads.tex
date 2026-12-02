@@ -1,0 +1,72 @@
+\subsection{Thread monitoring}
+\label{sec:thread-completion}
+A spawned thread finishes normally when its function returns. Returning
+from the main expression reports the main thread's result; it does not
+cancel the other threads. A thread waiting for a message is blocked, not
+finished. In a local runtime the scheduler requests shutdown when all
+threads have finished; an idle networked node can remain available for
+incoming work. A thread can also compute without producing output, so
+silence alone does not distinguish running, blocked, and finished threads.
+
+A caller registers for a worker's termination notification by calling
+\literalcode{monitorlocal pid}. The call returns a fresh
+reference identifying this registration. If the worker is still alive in
+the local scheduler, its later termination sends a notification to the
+caller's mailbox. The notification has the form
+\literalcode{("DONE", reference, pid, reason)}. Normal completion uses reason
+\literalcode{0}; a reported thread error uses \literalcode{(1, errorKind)}, where
+\literalcode{errorKind} is the runtime's error-category name, not the complete
+error message.
+\guideexample[firstline=5,lastline=11,firstnumber=5]{tests/rt/pos/monitor/monitor-orderly-termination.trp}{A monitor reports normal completion of a local thread.}
+The worker initially waits in \literalcode{receive}. Its parent registers
+the monitor before sending the message that lets the worker return. The
+parent then receives the \literalcode{"DONE"} notification and prints
+the normal-completion reason \literalcode{0}.
+
+The next worker also waits for a message, but its handler adds 1 to the
+received value. Its parent sends unit, so the handler fails at the
+addition. The excerpt shows the worker and monitor setup; the remainder
+receives and prints the failure-reason pair.
+\guideexample[firstline=4,lastline=8,firstnumber=4]{tests/rt/pos/monitor/monitor-error-termination.trp}{A monitored worker fails when processing unit (excerpt).}
+
+The returned reference distinguishes notifications when several monitored
+threads or protocols share a mailbox. A receiver can match both that
+reference and the PID of interest. Registration must precede the worker's
+completion: if the target is no longer live, registration still returns a
+reference but sends no immediate notification. Monitoring is local to the
+scheduler and does not detect failures of remote nodes.
+
+Whether a worker finishes can depend on protected information. Its
+termination notification therefore includes the worker's blocking label.
+The notification is then selected under the receiver's ordinary message
+presence and matching rules; registering a monitor does not make a
+secret-dependent termination publicly observable.
+There is no working public \literalcode{demonitorlocal} operation in the current
+language interface. Timer cancellation in \literalcode{ThreadUtil} is a separate
+message protocol and does not provide general thread cancellation.
+
+\subsubsection{Runtime termination}
+The operation \literalcode{exit (auth, code)} requires root authority and requests cleanup and
+termination of the host runtime with the given numeric exit code. This
+ends the runtime containing all its Troupe threads; it is different from
+returning from one function or thread. The operation requires a normal
+execution context, outside confined evaluation. Runtime cleanup does not guarantee execution of arbitrary
+user cleanup code. The \literalcode{timeout} library schedules this same exit
+request after a delay, with the same interruption behavior.
+
+\subsubsection{Termination signals}
+A Node host can also receive a termination request from outside Troupe.
+The call \literalcode{trapSigterm (auth, pid)} arranges for a local thread
+to receive such requests as messages. It requires root authority; registering
+again replaces the previous recipient. The choice of recipient can carry information, so registration joins the
+argument labels into PC. Each signal delivered while the recipient is live produces
+\literalcode{"SIGTERM"} with both presence and payload at ROOT. Receiving the
+notification requires an interval admitting that presence policy; an
+ordinary bottom point receive cannot select it.
+
+If no live recipient remains when the signal arrives, the host restores
+its default termination behavior. The operation \literalcode{untrapSigterm auth} requires root
+authority and restores the default explicitly; it is idempotent and returns
+unit. The notification remains labeled, and exceptions in the receiving
+handler retain their ordinary behavior. Terminal input bytes in raw mode
+and host termination signals use separate interfaces.

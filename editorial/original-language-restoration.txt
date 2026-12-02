@@ -1,0 +1,27 @@
+Original prose restored in the language chapters
+Baseline: guide commit 49676d2, body.tex
+
+The Introduction, Background and influence, and Intended audience are restored
+verbatim, including the author's footnote. The minimal-program explanation and
+labelled-output reading are restored, with corrected executable paths and output
+prefix. Installation commands describe the current implementation.
+
+The original core-language opening, type-description list, conditionals, let
+bindings, function declarations, partial application, case syntax, basic
+operations, process creation, message passing, handlers, sandbox constraints,
+handler desugaring, receive timeout, and updateable-service explanations are
+restored. The Fibonacci example and dynamic-type-error explanation are restored.
+The current prerequisite order is retained. Minor grammatical slips in binding,
+return, and equality sentences are corrected without rewriting their exposition.
+
+The type list adds big integers, records, syntactic variants, and scope
+capabilities. Records, current imports/modules, variant identity/equality, and
+new operator detail remain necessary additions. Old lists/declassifyutil/stdio
+library names are not restored: current modules and their exports differ.
+
+Existing golden fixtures fib10.trp and inc.trp supply the author's examples.
+Existing timeout.trp and codeupdate.trp supply the restored concurrency examples.
+Their current differences are explained beside the excerpts: the timeout test
+has a second delayed sender; the update test terminates through a STOP message.
+The old timed exit and its obsolete output are not reproduced. No fixture,
+compiler, runtime, or golden reference was changed during this restoration.

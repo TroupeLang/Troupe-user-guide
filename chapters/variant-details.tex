@@ -1,0 +1,145 @@
+\subsection{Syntactic-variant declarations and representation}
+\label{sec:variant-details}
+Separately compiled programs can exchange syntactic variants. Whether a
+received value matches a constructor depends on the identity derived from
+the constructor's declaration. The declaration rules below determine these
+identities and the representation of the constructed values.
+
+\subsubsection{Type expressions}
+The type written after \literalcode{of} can combine primitive names,
+parameters, and references to other declarations. The following forms are
+supported:
+\begin{description}
+\item[Parameters and primitive names.]
+A parameter such as \literalcode{'a} must be declared in the parameter list
+of the syntactic variant. The primitive names are \literalcode{int},
+\literalcode{float}, \literalcode{bigint}, \literalcode{bool},
+\literalcode{string}, and \literalcode{unit}.
+\item[References to declarations.]
+A type can refer to a syntactic-variant declaration in scope, such as
+\literalcode{shape}. An imported declaration can be named through its
+qualifier, as in \literalcode{Shapes.shape}.
+\item[Tuples and records.]
+The type \literalcode{int * string} describes a pair containing a number
+and a string, in that order. The expression \literalcode{int * int * int}
+describes a triple, whereas \literalcode{(int * int) * int} describes a
+pair whose first component is itself a pair.
+A record type gives the names and types of its fields, as in
+\literalcode{{x : int, y : int}}. Field names must be distinct; the
+empty record is written \literalcode{{}}.
+\item[Parameterized types.]
+In \literalcode{int list}, the type argument \literalcode{int} precedes
+\literalcode{list}. The same order is used for declared types, as in
+\literalcode{int option}. Multiple arguments are enclosed in parentheses,
+as in \literalcode{(int, string) pair}. The type constructor
+\literalcode{list} is built in. Type application binds more tightly than
+\literalcode{*}: \literalcode{int * int list} describes a pair containing
+a number and a list, while \literalcode{(int * int) list} describes a list
+of pairs.
+\end{description}
+There is no primitive type name for process identifiers in these
+declarations. A parameter can be used for that part of a message, as in the declaration
+\newline\literalcode{datatype 'a request = REPLY_TO of 'a}.
+
+\subsubsection{Recursion and scope}
+A declaration may refer to itself, as in
+\literalcode{datatype 'a tree = LEAF of 'a | BRANCH of ('a tree) list}.
+Declarations connected by \literalcode{and} form one mutually recursive group.
+The declarations in such a group must be mutually recursive: starting
+from any member, it must be possible to follow references in the declared
+types to every other member. Unrelated declarations must be written as
+separate groups. A group can also refer to earlier groups and
+imported declarations, but cannot refer forward to a later group.
+\guideexample[firstline=3,lastline=10]{tests/rt/pos/synvar/mutual-rec.trp}{The functions traverse mutually recursive syntactic variants (excerpt).}
+The omitted main expression calls \literalcode{evalE} on a nested value
+and prints \literalcode{7}.
+
+A later declaration may reuse a name from an earlier declaration. Within
+the later scope, the new declaration takes precedence. The same rule allows
+a declaration to shadow a primitive name or \literalcode{list}. Within one
+\literalcode{and} group, however, declaration names must be distinct, and
+each declaration must give distinct names to its constructors.
+Constructors with the same spelling in different declarations require
+qualification when their identities differ. For example, the name
+\literalcode{shape.CIRCLE} selects the constructor from the declaration
+\literalcode{shape}. If several declarations or imports supply the same constructor tag, the
+compiler treats them as the same constructor. Their common name can then
+be used without qualification.
+
+\subsubsection{Declaration identity}
+
+The compiler derives a constructor's tag from its declaration. The file
+path and the import alias play no part in this calculation, so identical
+declarations in different programs produce the same tags.
+
+Some changes to a declaration preserve its meaning for this purpose.
+For example, reordering \literalcode{RED | GREEN | BLUE} preserves all
+three constructor tags. Reordering the fields in
+\literalcode{{x : int, y : string}} also preserves identity, because the
+fields are named. Renaming \literalcode{x} to \literalcode{z}, however,
+changes the declaration. Tuple components are positional, so changing
+\literalcode{int * string} to \literalcode{string * int} also changes it.
+
+Before computing a hash, the compiler converts the declaration group to a
+normalized form. This removes differences in layout, comments, constructor
+order, group-member order, parameter names, and record-field order. The
+form retains declaration and constructor names, parameter positions,
+payload structure, record-field names, and tuple-component order.
+Redundant parentheses are ignored; parentheses that change the nesting of
+a tuple are retained. The final tag combines the hash of this form with
+the declaration and constructor names.
+
+The hash covers the whole group. Adding \literalcode{YELLOW} to the
+\literalcode{colour} declaration therefore changes the tags of
+\literalcode{RED}, \literalcode{GREEN}, and \literalcode{BLUE} as well.
+A reference to another declaration group includes that group's identity,
+so the change also affects groups that depend on \literalcode{colour}.
+Changing an unrelated group has no such effect.
+
+These changes matter when programs exchange messages. A program compiled
+with the older \literalcode{colour} declaration will not recognize the
+new \literalcode{RED} as its own constructor. Applications should treat
+changes to declaration identity as changes to their message protocol.
+The command \literalcode{bin/troupec --datatype-hashes FILE} prints the
+hashes and normalized forms of the groups declared in a file without
+generating program code.
+
+\subsubsection{Representation and printing}
+The following example illustrates the tuple representation described
+in Section~\ref{sec:syntactic-variants}. The complete program binds
+\literalcode{v} to \literalcode{green 3} and constructs a tuple
+\literalcode{t} with the same tag string and argument. It then saves and
+restores both values. The excerpt shows these calls and two of the
+comparisons; it omits the declarations and the construction of the tuple.
+\guideexample[linerange={16-19,21-21,28-28}]{tests/rt/pos/synvar/transparency.trp}{The restored values compare equal across representations (excerpt).}
+The complete program prints \literalcode{true} for both comparisons
+\literalcode{v = t} and \literalcode{t = v}, and for the type test
+\literalcode{isTuple v}. Its tuple and constructor patterns both extract
+\literalcode{3} across the two representations. The saved and restored
+values also compare equal.
+
+Although \literalcode{v} and \literalcode{t} compare equal, they print
+differently. The constructed value \literalcode{v} prints as
+\literalcode{(green 3)}, while \literalcode{t} prints as a pair containing
+the full tag string. The runtime distinguishes them using a printing flag
+on the tuple created by a constructor. This flag is preserved when a value
+is serialized, but ignored by equality and pattern matching. Consequently,
+two equal tuples can produce different strings when passed to
+\literalcode{toString}.
+
+Equality is itself a monitored computation. Its Boolean result joins the
+current PC, the two operand labels, and the labels of nested components
+actually visited during comparison. The tag is compared before the
+payload; an earlier mismatch can avoid visiting later components. The
+Boolean's type label records PC, since its type is always Boolean.
+These dependencies protect information learned from the comparison;
+wrapping a secret or untrusted payload in a syntactic variant does not
+make the resulting decision public or trusted.
+
+\subsubsection{Library versions}
+For separately loaded libraries, the runtime checks that every declaration
+group consumed at compilation is still exported by the loaded library.
+A missing group produces a \literalcode{datatype version skew} error. To use changed declarations, the importing program must be recompiled
+against that library version. Adding a separate group preserves the
+identities of the existing groups. The rules for rebuilding local modules
+are given in Section~\ref{sec:module-builds}.

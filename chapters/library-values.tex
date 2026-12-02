@@ -1,0 +1,141 @@
+\section{Optional values, results, and numbers}
+\label{sec:library-values}
+\subsection{Option}
+The \literalcode{Option} module represents a result that may be absent. Its
+declaration is \literalcode{'a option = NONE | SOME of 'a}: the value
+\literalcode{NONE} represents absence, and \literalcode{SOME v} contains a result
+\literalcode{v}. For example, a lookup can return \literalcode{SOME v} when it
+finds a value \literalcode{v}, or \literalcode{NONE} when no value is present.
+The functions below examine and
+transform such results. They are curried where more than one argument is shown.
+\begin{description}
+\item[\literalcode{isSome opt}, \literalcode{isNone opt}.] Return whether
+\literalcode{opt} was constructed with \literalcode{SOME} or \literalcode{NONE}, respectively.
+\item[\literalcode{unwrap opt}.] Extract the payload of \literalcode{SOME}; no clause
+matches \literalcode{NONE}, so absence is a runtime failure.
+\item[\literalcode{getOrElse opt default}.] Extract a present payload or return
+\literalcode{default}. The default is an ordinary evaluated argument.
+\item[\literalcode{map f opt}.] Apply \literalcode{f} to a present payload and wrap the
+result in \literalcode{SOME}.
+\item[\literalcode{andThen f opt}.] Apply an option-returning function to a
+present payload; propagate \literalcode{NONE}.
+\item[\literalcode{orElse f opt}.] Preserve a present value; on \literalcode{NONE}, call
+\literalcode{f ()} for a fallback option.
+\item[\literalcode{toList opt}.] Return \literalcode{[v]} for \literalcode{SOME v},
+or \literalcode{[]} for \literalcode{NONE}.
+\item[\literalcode{fromList xs}.] Return \literalcode{SOME x} when \literalcode{x}
+is the first element of \literalcode{xs}, or \literalcode{NONE} when the list is
+empty. The remaining elements do not appear in the result.
+\end{description}
+
+The functions \literalcode{map} and \literalcode{andThen} differ in what their
+argument function returns. A call to \literalcode{map} wraps the function's
+result in \literalcode{SOME}; a call to \literalcode{andThen} returns the option
+produced by the function itself. Both leave an absent result unchanged.
+For a fallback, \literalcode{getOrElse} takes a value that has already been
+evaluated, whereas \literalcode{orElse} calls its function only when the
+original result is absent.
+
+\subsection{Outcome}
+The \literalcode{Outcome} module exports \literalcode{OK v} and \literalcode{ERR diagnostic}, representing
+a successful result or a failure accompanied by a diagnostic. This makes
+it possible to explain why an operation failed, rather than reporting only
+absence. Both constructors produce ordinary values: the caller inspects
+the result by pattern matching, and returning \literalcode{ERR} does not raise
+an exception.
+\begin{description}
+\item[\literalcode{isOk result}, \literalcode{isErr result}.] Return whether the
+result was constructed with \literalcode{OK} or \literalcode{ERR}, respectively.
+\item[\literalcode{unwrap result}, \literalcode{unwrapErr result}.] Extract a success
+payload or an error payload, respectively. Applying either to the other
+constructor fails by pattern matching.
+\item[\literalcode{unwrapOr result default}.] Extract a success payload or return
+the evaluated default.
+\item[\literalcode{map f result}, \literalcode{mapErr f result}.] Transform the success
+payload or error payload; preserve the other case.
+\item[\literalcode{andThen f result}.] On success, call an outcome-returning
+function on the payload; propagate an error unchanged.
+\item[\literalcode{orElse f result}.] On error, call a recovery function on the
+diagnostic; preserve success unchanged.
+\item[\literalcode{both left right}.] Return \literalcode{OK (a, b)} for two successes;
+otherwise return the leftmost error. Both arguments have already been
+evaluated before this function inspects them.
+\item[\literalcode{toOption result}.] Return \literalcode{SOME v} for
+\literalcode{OK v}, or \literalcode{NONE} for an error, discarding its diagnostic.
+\item[\literalcode{fromOption diagnostic opt}.] Return \literalcode{OK v} for
+\literalcode{SOME v}, or \literalcode{ERR diagnostic} for \literalcode{NONE}.
+\end{description}
+
+\subsection{Number}
+The \literalcode{Number} module provides arithmetic, comparisons, and conversions for the
+language's ordinary double-precision numbers. Its integer operations use
+that same number representation.
+\begin{description}
+\item[Bounds.] The constants \literalcode{maxInt} and \literalcode{minInt} are the positive and negative
+safe-integer bounds, $2^{53}-1$ in magnitude. The constants \literalcode{maxInt32} and
+\literalcode{minInt32} bound signed 32-bit integers; \literalcode{precision} is 32.
+The constants \literalcode{maxNum} and \literalcode{minNum} bound the finite double range, with
+\literalcode{minNum} denoting the negative bound, not a smallest positive value.
+\item[\literalcode{abs x}, \literalcode{min (x, y)}, \literalcode{max (x, y)}.]
+Return the absolute value of \literalcode{x}, the smaller of \literalcode{x}
+and \literalcode{y}, or the larger of the two, respectively.
+\item[\literalcode{floor x}, \literalcode{ceil x}, \literalcode{round x}, \literalcode{sqrt x}.]
+The function \literalcode{floor} rounds down to an integer, and
+\literalcode{ceil} rounds up. The function \literalcode{round} returns the nearest
+integer, choosing the larger integer on a tie. The function \literalcode{sqrt}
+returns the square root.
+\item[\literalcode{intDiv a b}.] Compute \literalcode{floor (a / b)}. This is floor
+division, unlike the truncating bigint quotient.
+\item[\literalcode{posMod a b}.] Adjust a negative remainder by adding \literalcode{b};
+for a positive divisor the result lies between zero and \literalcode{b} exclusive.
+\item[\literalcode{isInt x}, \literalcode{toInt x}, \literalcode{toInt32 x}.]
+The function \literalcode{isInt} tests whether \literalcode{x} is integral.
+The function \literalcode{toInt} removes its fractional part, truncating towards
+zero. The function \literalcode{toInt32} first clamps it to the signed 32-bit
+range and then converts it to a 32-bit integer.
+\item[\literalcode{eq x y}, \literalcode{lt x y}, \literalcode{le x y}, \literalcode{gt x y}, \literalcode{ge x y}.]
+Return the Boolean result of equality, less than, less than or equal,
+greater than, or greater than or equal, respectively. Each function takes
+\literalcode{x} and \literalcode{y} as separate curried arguments.
+\item[\literalcode{toString x}, \literalcode{fromString s}.] Convert a number to a
+string or parse a number from a string, using the runtime operations
+\literalcode{intToString} and \literalcode{stringToInt}. The parser accepts a
+numeric prefix and returns NaN on failure; it does not check that the
+whole string is an integer. Neither operation returns an option or an
+outcome. A qualified import avoids shadowing the general
+\literalcode{toString} operation.
+\end{description}
+
+\subsection{BigInt}
+Big integers have arbitrary precision and use literals such as \literalcode{42n}.
+The operations below use a tuple for binary arguments, unlike the curried
+comparators in \literalcode{Number}.
+\begin{description}
+\item[\literalcode{add (a, b)}, \literalcode{sub (a, b)}, \literalcode{mul (a, b)}, \literalcode{neg a}.]
+Return the sum of \literalcode{a} and \literalcode{b}, the result of subtracting
+\literalcode{b} from \literalcode{a}, their product, or the negation of
+\literalcode{a}, respectively.
+\item[\literalcode{quot (a, b)}, \literalcode{rem (a, b)}.] Return the quotient truncated
+towards zero or its remainder, whose sign follows the dividend. A zero divisor
+is a runtime error.
+\item[\literalcode{cmp (a, b)}.] Return the ordinary number $-1$ when
+\literalcode{a} is less than \literalcode{b}, $0$ when they are equal, or $1$
+when \literalcode{a} is greater.
+\item[\literalcode{lt (a, b)}, \literalcode{le (a, b)}, \literalcode{gt (a, b)}, \literalcode{ge (a, b)}, \literalcode{eq (a, b)}.]
+Each takes a pair of big integers and returns a Boolean. In order, the
+functions test less than, less than or equal, greater than, greater than
+or equal, and equality.
+\item[\literalcode{fromInt n}.] Convert an ordinary integer to a big integer.
+The input must lie in the safe-integer range; an invalid input is a runtime
+error.
+\item[\literalcode{toInt n}.] Convert \literalcode{n} to an ordinary number and
+return it in \literalcode{SOME} when it lies in the safe-integer range.
+Return \literalcode{NONE} outside that range.
+\item[\literalcode{fromString s}.] Trim whitespace and parse a big integer
+using the host's integer-string conversion. Return \literalcode{SOME n} for
+the parsed integer, or \literalcode{NONE} on failure. The accepted forms
+include the host's base prefixes as well as decimal notation.
+\item[\literalcode{show n}.] Return the decimal string representation.
+\end{description}
+Numeric conversion and string parsing retain the information-flow
+dependencies of their inputs.

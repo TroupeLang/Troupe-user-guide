@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Delegate the PDF's imported fixtures to Troupe's existing test harnesses."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--troupe", type=Path, required=True)
+parser.add_argument("--manifest", type=Path, default=Path("build/listings.txt"))
+parser.add_argument("--scope", choices=("all", "local", "network"), default="all")
+args = parser.parse_args()
+root = args.troupe.resolve()
+paths = sorted(set(args.manifest.read_text().splitlines()))
+if not paths:
+    sys.exit("No imported listings: build the PDF before checking it.")
+local, network = [], set()
+for name in paths:
+    path = (root / name).resolve()
+    if not path.is_relative_to(root) or not path.is_file() or path.suffix != ".trp":
+        sys.exit(f"Invalid listing source: {name}")
+    if name.startswith(("tests/rt/pos/", "tests/rt/neg/", "tests/lib/")):
+        if "modsrc" in path.parts:
+            sys.exit(f"List the runnable importing fixture instead of module source: {name}")
+        for suffix in (".golden", ".nocolor.golden"):
+            if not path.with_suffix(suffix).is_file():
+                sys.exit(f"Missing existing golden reference: {path.with_suffix(suffix)}")
+        local.append(name)
+    elif name.startswith("tests/rt/multinode-tests/"):
+        group = Path(*Path(name).parts[:4]) / "config.json"
+        if not (root / group).is_file():
+            sys.exit(f"Missing existing multinode configuration: {group}")
+        network.add(str(group))
+    else:
+        sys.exit(f"Listing is not in an existing supported harness: {name}")
+
+def git(*command):
+    return subprocess.check_output(["git", *command], cwd=root, text=True).strip()
+
+report = {"scope": args.scope, "troupe": str(root), "head": git("rev-parse", "HEAD"),
+          "branch": git("branch", "--show-current"), "status_before": git("status", "--short"),
+          "listings": {name: hashlib.sha256((root / name).read_bytes()).hexdigest()
+                       for name in paths}, "runs": [], "passed": False}
+out = args.manifest.parent
+out.mkdir(exist_ok=True)
+
+def run(command, log_name):
+    print("Running", " ".join(command), flush=True)
+    with (out / log_name).open("w") as log:
+        log.write("COMMAND " + json.dumps(command) + "\n")
+        log.flush()
+        result = subprocess.run(command, cwd=root, stdout=log, stderr=subprocess.STDOUT)
+    report["runs"].append({"command": command, "log": log_name, "exit_code": result.returncode})
+
+
+try:
+    if local and args.scope in ("all", "local"):
+        pattern = " || ".join("$NF == " + json.dumps(name) for name in local)
+        for color in ([], ["--no-color"]):
+            command = [str(root / "bin/golden"), *color, "--pattern", pattern]
+            discovered = subprocess.check_output([*command, "--list-tests"], cwd=root, text=True)
+            for name in local:
+                if sum(line.endswith(name) for line in discovered.splitlines()) != 2:
+                    raise RuntimeError(f"Expected optimized and unoptimized golden cases for {name}")
+            run(command, "golden-nocolor.log" if color else "golden-color.log")
+    if args.scope in ("all", "network"):
+        for index, config in enumerate(sorted(network)):
+            run([str(root / "scripts/multinode-runner.sh"), config], f"network-{index}.log")
+    changed = [name for name, digest in report["listings"].items()
+               if hashlib.sha256((root / name).read_bytes()).hexdigest() != digest]
+    if changed:
+        raise RuntimeError(f"Listing sources changed during validation: {changed}")
+    report["passed"] = all(run["exit_code"] == 0 for run in report["runs"])
+finally:
+    report["status_after"] = git("status", "--short")
+    (out / "listing-checks.json").write_text(json.dumps(report, indent=2) + "\n")
+if not report["passed"]:
+    sys.exit("Existing harness checks failed; see build/listing-checks.json and its logs.")
+print(f"Checked {len(local)} local listing files and {len(network)} network groups; scope={args.scope}.")

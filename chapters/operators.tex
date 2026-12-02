@@ -1,0 +1,42 @@
+\subsection{Built-in operators and grouping}
+\label{sec:operators}
+Troupe supports basic arithmetic and comparison operations on numbers. The comparison is also extended to strings. 
+Aggregates support equality checks that are defined as point-wise equality of their elements. Boolean conjunction is 
+\textcode{andalso}, and boolean disjunction is \textcode{orelse}. List cons operation is \textcode{::} and 
+string concatenation is {\textcode{\^{}}}.
+The arithmetic operators are \literalcode{+}, \literalcode{-},
+\literalcode{*}, \literalcode{/}, \literalcode{div}, and \literalcode{mod}.
+They take two numeric operands. The minus sign also has a unary form:
+a leading minus negates its operand, as in \literalcode{-3}.
+
+In an expression containing several operators, grouping determines which
+values become the operands of each operation. Multiplication and division
+bind more tightly than addition and subtraction, so \literalcode{1 + 2 * 3} means
+\literalcode{1 + (2 * 3)} and gives \literalcode{7}; \literalcode{(1 + 2) * 3} gives
+\literalcode{9}. Repeated addition and subtraction group from the left:
+\literalcode{10 - 3 - 2} means \literalcode{(10 - 3) - 2}.
+
+The operator \literalcode{not} negates a Boolean. The binary operators
+\literalcode{andalso} and \literalcode{orelse} combine Boolean expressions
+with conditional evaluation of the right operand. For conjunction, the
+right operand is evaluated only when the left operand is
+\literalcode{true}; for disjunction, it is evaluated only when the left
+operand is \literalcode{false}.
+
+These two binary operators have the same precedence and group from the
+left. The expression \literalcode{a orelse b andalso c} therefore means
+\literalcode{(a orelse b) andalso c}. A different grouping requires
+parentheses.
+
+Comparisons are non-associative, so the expression
+\literalcode{1 < 2 < 3} is a compilation error. The conjunction
+\literalcode{1 < 2 andalso 2 < 3} expresses both comparisons.
+
+The list constructor \literalcode{::} binds more tightly than addition.
+The expression \literalcode{(1 + 2) :: []} constructs a singleton list
+containing \literalcode{3}, whereas \literalcode{1 + 2 :: []} attempts to
+add a number to a list. The compiler determines this grouping before execution; the runtime then
+checks whether each operation receives values of the required types.
+
+Section~\ref{sec:operator-reference} gives the complete precedence table,
+including bit operations, and explains how to define and import operators.

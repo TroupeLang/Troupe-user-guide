@@ -1,0 +1,151 @@
+\subsection{Syntactic variants}
+\label{sec:syntactic-variants}
+Suppose a program represents a colour as one of three alternatives: red,
+green, or blue. The following declaration introduces a syntactic variant
+for these alternatives:
+\begin{lstlisting}
+datatype colour = RED | GREEN | BLUE
+\end{lstlisting}
+The declaration introduces the name \literalcode{colour} and three
+constructors, \literalcode{RED}, \literalcode{GREEN}, and \literalcode{BLUE}.
+Each constructor is a value. For example, \literalcode{[RED, GREEN, RED]}
+is a list of three values, and \literalcode{RED = GREEN} evaluates to
+\literalcode{false}. These values can also be passed to functions and sent
+as messages.
+
+Syntactic-variant declarations belong at the start of the file, before the
+main expression. They cannot be placed inside a \literalcode{let} block.
+The constructor names need not be uppercase: the declaration determines
+which names are constructors. Section~\ref{sec:language-details} gives the
+ordering rules for imports, operator declarations, and syntactic variants.
+
+\subsubsection{Constructor arguments}
+Some alternatives need to carry more information. For example, a circle
+can be described by its radius, while a rectangle needs a width and a height:
+\begin{lstlisting}
+datatype shape = CIRCLE of int | RECT of int * int
+\end{lstlisting}
+Here the keyword \literalcode{of} introduces the type of the constructor's
+argument. The expression \literalcode{CIRCLE 3} constructs a circle with
+radius 3. Similarly, \literalcode{RECT (2, 5)} constructs a rectangle with
+width 2 and height 5. The rectangle constructor takes a pair as its one
+argument; the declaration describes this pair using \literalcode{int * int}.
+
+A constructor that takes an argument is a function. It can be passed to
+another function, stored in a list, or returned as a result. The application
+\literalcode{CIRCLE 3} uses the same syntax as any other function application.
+The value stored with the constructor is called its \emph{payload}.
+
+The type annotations in these declarations do not introduce static type
+checking. Troupe remains dynamically typed. For example,
+\literalcode{RECT 5} also constructs a value, even though the declaration
+describes a pair. A subsequent pattern \literalcode{RECT (w, h)} will fail
+to match this value because 5 is not a pair. The operations that use a
+constructor's argument determine whether its value is suitable. The name
+\literalcode{int} in a declaration likewise does not introduce a separate
+machine-integer type into the runtime.
+
+The compiler does check the declaration itself: type names must resolve,
+and each type application must have the required number of parameters.
+The declared types also help determine whether constructors declared in
+different files denote the same alternatives. Section~\ref{sec:variant-details}
+explains how declarations determine constructor identity.
+
+\subsubsection{Parameters}
+A declaration can leave the type of a constructor's argument unspecified.
+For example, the following syntactic variant represents either the absence
+of a value or the presence of a value:
+\begin{lstlisting}
+datatype 'a option = NONE | SOME of 'a
+\end{lstlisting}
+The parameter \literalcode{'a} stands for the type of the value carried by
+\literalcode{SOME}. Thus \literalcode{SOME 42} and
+\literalcode{SOME "hello"} use the same constructor, while
+\literalcode{NONE} takes no argument. A parameter name begins with an
+apostrophe. Several parameters are enclosed in parentheses, for example:
+\begin{lstlisting}
+datatype ('a, 'b) pair = PAIR of 'a * 'b
+\end{lstlisting}
+As with the preceding \literalcode{shape} declaration, these annotations
+are part of the declaration; they do not impose a static type check on
+values constructed by the program.
+
+\subsubsection{Pattern matching}
+Patterns can distinguish the alternatives and bind the values they carry.
+For example, \literalcode{CIRCLE r} matches \literalcode{CIRCLE 3} and
+binds \literalcode{r} to 3. The pattern \literalcode{RECT (w, h)} matches
+\literalcode{RECT (2, 5)} and binds \literalcode{w} to 2 and
+\literalcode{h} to 5. The nested tuple pattern checks that the argument is
+a pair before binding its components.
+
+Constructor patterns can be used in \literalcode{val} bindings,
+\literalcode{case} expressions, and function clauses. When such a pattern
+is a function argument, it is enclosed in parentheses, as in
+\literalcode{fun radius (CIRCLE r) = r}. A constructor declared with an
+argument requires a pattern for that argument. A constructor such as
+\literalcode{RED}, which takes no argument, is itself the complete pattern.
+These patterns can also appear inside tuple, list, and record patterns.
+
+A constructor can carry an ordinary record. In the following example,
+the \literalcode{circle} constructor carries a record with a field named
+\literalcode{r}, and \literalcode{rect} carries a record with fields
+\literalcode{w} and \literalcode{h}. The function clauses use record patterns
+to select these fields. The \literalcode{empty} constructor takes an empty
+record, written \literalcode{{}}, as its argument. The excerpt omits the
+other declarations and the calls to \literalcode{area} in the complete program.
+\guideexample[linerange={6-8,14-16}]{tests/rt/pos/synvar/record-payload.trp}{Function clauses match record payloads (excerpt).}
+The fields of these records are ordinary values: they can themselves be
+records, lists, or syntactic variants.
+
+Care is needed with names in patterns. A declared constructor such as
+\literalcode{GREEN} matches that particular alternative. A name with no
+constructor declaration is instead treated as a variable. Consequently,
+a misspelling such as \literalcode{GREAN} matches any value and binds that
+value to the misspelled name. The wildcard \literalcode{_} also matches any
+value, but creates no binding. An unknown name followed by an argument
+pattern is rejected by the compiler.
+
+A constructor name cannot also be used for a \literalcode{fun} declaration
+in the same scope. Declaring a constructor with the name of a built-in
+operation shadows that operation.
+
+Constructing a syntactic variant preserves the labels on the value it
+carries. Examining its constructor or matching its contents can reveal
+information about that value. Section~\ref{sec:monitoring} explains how the
+monitor records these observations.
+
+\subsubsection{Equality of syntactic variants}
+Two values constructed with \literalcode{CIRCLE} are compared by comparing
+their arguments. For example, \literalcode{CIRCLE 3 = CIRCLE 3} is
+\literalcode{true}, whereas \literalcode{CIRCLE 3 = CIRCLE 4} is
+\literalcode{false}. Values with different constructors compare unequal,
+even when they carry the same argument. The equality check therefore
+needs to establish both which constructor was used and what value it carries.
+
+Troupe implements this comparison using the ordinary equality operation
+on tuples. A constructor without an argument produces an internal
+one-element tuple containing a tag string. A constructor with an argument
+produces a pair containing the tag and the argument. Each tag identifies
+the declaration group, the declaration, and the constructor; the printed
+constructor name alone does not determine it. The tag contains a group
+hash followed by the declaration and constructor names, separated by
+\literalcode{#} characters.
+
+Tuple equality first checks the number of components, then compares them
+in order until a difference is found. In a constructed value, the tag is
+therefore compared before the argument. Arguments are compared using
+ordinary Troupe equality: tuples, lists, and records are compared
+structurally, and labels are compared by their meaning. Functions are
+compared by runtime object identity. Two separately created functions can
+return the same results without comparing equal. Security labels determine
+the dependencies of the comparison result; they are not extra fields
+whose equality is tested.
+
+Because this representation uses ordinary tuples, a program can construct
+a tuple with the same tag and argument without calling the constructor.
+That tuple compares equal to the constructed value in either order. A
+constructor pattern can match it, and an ordinary tuple pattern can extract
+the tag and argument from a constructed value. Matching a constructor
+therefore checks the structure of the value; it does not establish who
+created it or confer an unforgeable capability.
+Section~\ref{sec:variant-details} describes declaration identity and printing.
