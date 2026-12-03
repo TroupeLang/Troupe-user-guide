@@ -81,14 +81,16 @@ value. An earlier occurrence of a key takes precedence over a later one.
 \end{longtable}
 
 \subsection{Indexed sequences: \literalcode{Vector}}
-The \literalcode{Vector} module provides indexed sequences. A vector is built
-from a list or by applying a function to successive indices; its elements
-can then be read or replaced by index. The operations below hide the tuple
-and tree representation. All indices must be integers within the sequence.
-In particular, \literalcode{update} replaces an existing element. Its bounds
-checking is inconsistent: an invalid index can leave a leaf unchanged or
-fail during a tree lookup. The caller must establish that an index is valid
-before using it.
+The \literalcode{Vector} module provides indexed sequences. You can build a
+vector from a list or by applying a function to successive indices, then
+read or replace its elements by index. The operations below work with the
+vector without exposing its tuple and tree representation.
+
+Indices must be integers within the sequence. In particular,
+\literalcode{update} replaces an existing element; it does not extend the
+vector. An invalid index is not reliably rejected: it can leave a leaf
+unchanged or fail during a tree lookup. The caller must therefore establish
+that the index is valid before using it.
 \begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
 \toprule Operation & Contract \\\midrule\endhead
 \literalcode{fromList xs}; \literalcode{toList v} & Convert between a vector and a list, preserving order. \\
@@ -160,18 +162,21 @@ can make it grow into a chain.
 \literalcode{toList m} & Alias for \literalcode{toAscList m}. \\
 \bottomrule
 \end{longtable}
-For diagnostics, \literalcode{depth m} returns the depth of the map's
-underlying tree; an empty tree has depth zero. This measures the
-representation rather than the number of associations.
-
 Although their names share the suffix \literalcode{Opt}, the optional lookup
 and minimum operations use different result forms. The lookup
 \literalcode{findOpt} returns an \literalcode{Option} value. The minimum operations
 represent absence by an empty list and a present entry by a singleton list.
 
+For diagnostics, \literalcode{depth m} returns the depth of the map's
+underlying tree; an empty tree has depth zero. This measures the
+representation rather than the number of associations.
+
 \subsection{Ordered sets: \literalcode{Set}}
-The \literalcode{Set} module uses \literalcode{Map} with unit-valued associations, and therefore has
-the same ordering requirements and unbalanced-tree limitation.
+A set records which elements are present, without associating a separate
+value with each element. The \literalcode{Set} module implements this using
+\literalcode{Map}, with the elements as keys and unit as each associated
+value. Its ordering requirements and unbalanced-tree limitation are the
+same as for maps.
 \begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
 \toprule Operation & Contract \\\midrule\endhead
 \literalcode{empty less}; \literalcode{singleton less x} & Empty set; singleton set. \\
@@ -219,7 +224,9 @@ entries itself.
 \literalcode{keys m}; \literalcode{values m}; \literalcode{toList m} & Lists of keys, values, or associations in the module's internal order. \\
 \bottomrule
 \end{longtable}
-The \literalcode{HashSet} module uses the same representation with unit-valued associations.
+The \literalcode{HashSet} module stores just the keys, using unit for the
+associated values in the same representation. Its hash function must
+satisfy the same requirements as a hash map's function.
 \begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
 \toprule \literalcode{HashSet} operation & Contract \\\midrule\endhead
 \literalcode{empty hash}; \literalcode{singleton hash x} & Empty set; singleton set. \\
@@ -233,13 +240,18 @@ The \literalcode{HashSet} module uses the same representation with unit-valued a
 
 \subsection{Ropes: \literalcode{Rope}}
 \label{sec:lib-rope}
-The \literalcode{Rope} module represents text as a tree of string fragments. Indices and
-lengths count UTF-16 code units, not Unicode code points. A supplementary
-character occupies two positions; slicing between them can produce an
-unpaired surrogate. Lines and columns start at zero. Only newline
-\literalcode{\n} separates lines; carriage return remains ordinary text. The
-empty rope has one line, and a final newline introduces a final empty line.
-Offsets and lengths must be integers.
+The \literalcode{Rope} module provides text operations over a tree of string
+fragments. A string can be converted to a rope with \literalcode{fromString},
+edited by insertion or deletion, and converted back with \literalcode{text}.
+The editing operations return new ropes, leaving the original available.
+
+Positions count UTF-16 code units, as they do in ordinary strings. A
+character represented by a surrogate pair occupies two positions, and
+slicing between them can produce an unpaired surrogate. Offsets and
+lengths must be integers. For line-based operations, lines and columns
+start at zero, and only newline \literalcode{\n} separates lines. A carriage
+return remains ordinary text. The empty rope has one line, and a final
+newline introduces a final empty line.
 \begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
 \toprule Operation & Contract \\\midrule\endhead
 \literalcode{empty}; \literalcode{fromString s}; \literalcode{text r} & Empty rope; construct from a string; flatten to a string. \\

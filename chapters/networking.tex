@@ -65,11 +65,16 @@ Part~\ref{part:tools} describes the complete option and file formats.
 By default, all nodes in Troupe are mutually distrusting. We can increase
 trust in certain nodes by passing a trust map file that includes their
 identities and trust levels.
-For DC, a trustmap entry is a label $T=\dc{S_T}{I_T}$ describing local
-assumptions about that peer. An unlisted peer receives NULL trust, which
-pairs public confidentiality with weakest integrity. The default therefore
-ascribes no strongest-integrity claim to public information, unlike flow
-bottom.
+For DC, a trustmap entry is a label $T=\dc{S_T}{I_T}$. Its confidentiality
+component describes what information the local host is willing to disclose
+to the peer. Its integrity component describes the claims the local host
+is willing to accept from that peer. These are assumptions made by the
+local host; another node can make different assumptions about the same peer.
+
+An unlisted peer receives NULL trust: public confidentiality and weakest
+integrity. The local host can disclose public data to it, but does not
+thereby trust it to supply data with stronger integrity. Using flow bottom
+as the default would instead ascribe strongest integrity to the peer.
 
 \subsection{Outgoing disclosure and incoming claims}
 Sending a value to another node makes that value available to the
@@ -100,32 +105,37 @@ for the source, and $L$ is the incoming claim. The check requires both:
 \]
 The first conjunct checks confidentiality coverage, and the second checks
 whether the source's assumed integrity supports the claimed integrity.
-For example, a source may be trusted to handle Alice-confidential
-information without being trusted to make an Alice-integrity claim.
-The confidentiality test can then pass while the integrity test fails.
-Both tests use the \emph{receiver's} trustmap entry for the source. The
-source's own trustmap cannot grant it this permission, and the two ends
-of a connection need not assign each other the same trust.
+For example, suppose the receiver assigns the source trust
+\literalcode{`<alice;bob>`}, and the source sends a value claiming
+\literalcode{`<alice;alice>`}. The confidentiality test succeeds:
+Alice implies Alice. The integrity test fails because Bob does not imply
+Alice. Trust to handle Alice's confidential data is therefore insufficient
+to establish the incoming Alice-integrity claim. Both tests use the
+\emph{receiver's} trustmap; the source cannot grant itself this trust by
+changing its own configuration.
 
 \subsection{Quarantine of unsupported claims}
 \label{sec:quarantine}
-An incoming claim may be well formed but unsupported by the receiver's
-trust assignment. If it is non-corrupt, the receiver quarantines it:
-the claim is given a name in a separate namespace associated with the
-source node and this ingress session. The session is fresh for the
-arrival, so an unsupported remote name does not acquire the meaning of
-an existing local principal.
+The preceding incoming label is well formed, but the receiver does not
+accept its integrity claim. It is also non-corrupt: its integrity formula
+implies its confidentiality formula. Such a label is quarantined. The
+receiver gives the claim a name in a separate namespace associated with
+the source node and this arrival's fresh session. The program can then
+handle the value without treating the remote Alice claim as its local
+Alice policy.
 
-Quarantine applies only to non-corrupt claims. A message containing a
-corrupt claim is dropped. Malformed labels and labels belonging to a
-different runtime model are rejected during wire decoding.
+A corrupt claim cannot be handled in this way. As defined in
+Section~\ref{sec:nmifc}, a DC label is corrupt when its integrity formula
+does not imply its confidentiality formula; a message containing such a
+claim is dropped. Malformed labels and labels belonging to a different
+runtime model are rejected during wire decoding.
 
-The receiver creates both the session and its authority. It makes that
-authority available as message metadata, which the handler can match as
-described in Section~\ref{sec:mailboxes}. A sender cannot obtain this
-receiver-local authority by choosing a matching tag. Quarantine thus
-allows the arrival to be handled without validating its assertions or
-strengthening its integrity.
+The receiver also creates an authority for the quarantine session and
+provides it in the message metadata described in Section~\ref{sec:mailboxes}.
+A handler can obtain this capability by matching the metadata. Naming a
+tag in the transmitted value cannot manufacture the capability: it is
+created at the receiver for that arrival. Possessing it permits the
+session's authorized handling of the claim, without endorsing the payload.
 
 A return to the recorded source can restore the quarantined labels under
 the session's authorization. That permission is tied to the source: it
@@ -165,10 +175,11 @@ is outside this protection, regardless of the host's network identity,
 matching principal names, or a successful runtime check.
 
 \subsection{Mobile values and trust updates}
-The node component of a process identifier is available through
-\literalcode{node pid}. A program can use it when selecting a destination
-or changing its local trust assignment. This identity locates the process; the trust needed
-for disclosure and incoming claims remains a separate local assignment.
+The expression \literalcode{node pid} obtains the node identifier from a
+process identifier. For example, after receiving a process identifier,
+a program can use this operation to determine the host to which a reply
+would be sent. The identifier can also be used in a trust update as described below;
+extracting it itself grants no trust.
 
 Ordinary Troupe closures can travel with their captured values. Host-local
 descriptors, builtin function values, runtime service functions, and sandbox

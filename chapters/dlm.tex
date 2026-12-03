@@ -1,9 +1,11 @@
 \section{The DLM prototype}
 \label{sec:dlm}
-The DLM prototype allows a policy to say who owns a restriction as well
-as who may read or influence the protected value. Ownership determines
-whose authority can relax that restriction. The prototype provides both
-confidentiality policies and integrity policies with this structure.
+In the DLM prototype, a policy names the owner of a restriction separately
+from the principals allowed to read or influence the value. Alice can,
+for example, permit Bob to read her information while retaining the
+authority to release it more broadly. Bob's permission to read and Alice's
+permission to relax the policy have different roles. DLM provides owned
+policies for both confidentiality and integrity.
 
 A host runtime selects one model
 for all of its Troupe threads. The selection applies to one Node.js
@@ -29,13 +31,17 @@ Alice-owned writer restriction. Ownership and permission to read are
 different roles: Bob's reader permission does not grant Alice's release
 authority.
 
-A data-label join retains both confidentiality policies and both sets of
-possible writers. In the short collection syntax, semicolons separate owned
-policy clauses: the collection combines reader policies conjunctively and
-writer policies disjunctively. An omitted dimension is unrestricted, so \literalcode{dlm{}}
-is public with unrestricted influence; it is not the analogue of DC flow
-bottom. Explicit \literalcode{c:} and \literalcode{i:} forms describe the two policy
-components, including their top and bottom policies.
+A computation depending on two DLM-labeled inputs must retain both
+confidentiality restrictions and account for both sets of possible writers.
+The data-label join combines their reader policies conjunctively and their
+writer policies disjunctively. In the short literal syntax above, semicolons
+collect owned policy clauses using these same operations.
+
+Omitting a dimension leaves it unrestricted. Thus \literalcode{dlm{}}
+is public with unrestricted influence; it corresponds to NULL, rather than
+flow bottom. The explicit \literalcode{c:} and \literalcode{i:} forms allow
+each policy component to be written separately, including its top or bottom
+policy.
 
 Principal expressions use \literalcode{&}, \literalcode{|}, parentheses, \literalcode{#top},
 and \literalcode{#bottom}. They occur inside policies. The current language does
@@ -84,14 +90,11 @@ rejects foreign-model values. The protocol provides no negotiation
 between label models.
 
 The prototype has an algebraic Lean development and implementation tests.
-Its current limitations are as follows:
-\begin{itemize}
-\item The distributed host-trust contract, compound-principal observations,
-and delegation and revocation remain research questions.
-\item The comparison implementation and resource bounds remain research
-questions.
-\item The implemented DC downgrade conditions described earlier provide
-no proof of nonmalleability for DLM.
-\end{itemize}
-The accompanying research notes record the current boundary decisions,
-especially \literalcode{09-dlm-prototype/remote-send-decisions.md}.
+The examples above distinguish an owner's release authority from a
+reader's permission, but do not settle the distributed host-trust contract.
+Compound-principal observations, delegation and revocation, and the cost
+and resource bounds of policy comparison remain research questions. The DC
+downgrade conditions described earlier also provide no proof of
+nonmalleability for DLM. The accompanying research notes record the current
+boundary decisions, especially
+\literalcode{09-dlm-prototype/remote-send-decisions.md}.

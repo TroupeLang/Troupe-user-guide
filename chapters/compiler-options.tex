@@ -64,17 +64,19 @@ Long options with arguments also accept \literalcode{=}, for example
 \literalcode{--version} option in this parser.
 
 \subsection{Libraries and module dependencies}
-A library must provide an interface describing the names available to
-its importers. Library compilation therefore produces both JavaScript
-and an export-interface file. With \literalcode{-l}, the source's final
-expression must be an export list as
-described in Section~\ref{sec:imports}. The default output for
-\literalcode{path/Library.trp} is \literalcode{path/out/Library.js}, with
-\literalcode{path/out/Library.exports} beside it. With an explicit output path,
+The option \literalcode{-l} compiles a file for use by other programs as
+a library. Its final expression must be the export list described in
+Section~\ref{sec:imports}. The compiler writes both the JavaScript that
+implements the library and an interface listing the exports available
+to importers. Unlike a main program, a library receives no implicit
+\literalcode{authority} binding.
+
+Compiling \literalcode{path/Library.trp} writes its JavaScript to
+\literalcode{path/out/Library.js} by default. The interface is written
+beside it as \literalcode{path/out/Library.exports}. With an explicit output path,
 the interface uses that path with a final \literalcode{.js} replaced by
 \literalcode{.exports}; if the path does not end in \literalcode{.js}, \literalcode{.exports}
-is appended. Library mode does not introduce the main program's
-\literalcode{authority} binding.
+is appended.
 
 A program may also import modules by relative path. The compiler follows
 these imports and compiles their dependencies before compiling the main
@@ -305,9 +307,3 @@ debugging, library compilation, and IR service modes. The wrapper's
 option. Arguments after \literalcode{--} go to the application. Use the compiler
 directly for explicit output paths and for report, update, and IR modes,
 which are not ordinary compile-and-run requests.
-
-The compiler driver is defined in \literalcode{compiler/app/Main.hs}, and its
-stages and interface emission are defined in \literalcode{compiler/src/Pipeline.hs}.
-Library discovery and manifest checks are implemented in
-\literalcode{compiler/src/ProcessImports.hs}. The wrapper's argument routing is
-implemented in \literalcode{scripts/troupe-common.sh} and \literalcode{local.sh}.

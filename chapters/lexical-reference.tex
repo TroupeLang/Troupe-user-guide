@@ -2,9 +2,7 @@
 \label{sec:source-notation}
 A Troupe source file contains names, literals, punctuation, and keywords.
 The following rules describe how to write names and literals and how to
-include comments. These are rules for program text; a library function
-that reads a number or a data format from a string may accept different
-spellings.
+include comments.
 
 \subsection{Names and comments}
 A name such as \literalcode{count}, \literalcode{item2}, or
@@ -84,9 +82,10 @@ the literals \literalcode{"A"} and \literalcode{"\u0041"} denote equal
 strings despite their different spellings. String lengths and positions
 count UTF-16 code units, as described in Section~\ref{sec:library-text}.
 
-A source literal determines the string value passed to a function.
-That function may then interpret the string according to another format.
-For example, \literalcode{Json.parse} reads JSON from the supplied string,
-whereas the encoding operations in \literalcode{BytesAndZips} interpret
-strings as byte data. The source-literal rules do not replace the input
-rules of those libraries.
+A function receives the string produced by these rules, rather than the
+spelling of its literal. For example, \literalcode{Json.parse} receives the
+characters after source escapes have been interpreted and then parses
+those characters as JSON. Its input must therefore satisfy the JSON rules
+as well. Similarly, functions that read numbers or byte data from strings
+have their own input formats, described with those functions in
+Part~\ref{part:library}.

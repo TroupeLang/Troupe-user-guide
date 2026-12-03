@@ -12,14 +12,13 @@ The operation tables omit the module prefix.
 The \literalcode{Json} parser converts JSON directly to Troupe values. It
 represents \literalcode{null} by \literalcode{()}, arrays by lists, and objects
 by records; Booleans, numbers, and strings retain their corresponding
-types. Programs can therefore inspect the result using ordinary patterns
-and record fields, or use the accessors below to check which kind of value
-is present.
+types. After a successful parse, you can inspect these values using
+ordinary patterns and record fields. The accessors below also let you
+check for a field, an array element, or a particular kind of value.
 
-A repeated object key keeps its last value. Conversion also discards
-member order and the original spelling of numbers. The numbers themselves
-use the runtime's floating-point representation, so large integers can
-lose precision.
+Parsing returns an \literalcode{Outcome}, and the optional accessors return
+\literalcode{Option} values. Import those modules to match \literalcode{OK}
+and \literalcode{ERR}, or \literalcode{SOME} and \literalcode{NONE}.
 \begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
 \toprule Operation & Contract \\\midrule\endhead
 \literalcode{parse source} & Parse one complete document, returning \literalcode{OK value} or \literalcode{ERR {reason, offset}} for a detected syntax error. Trailing non-whitespace input is an error. \\
@@ -32,20 +31,20 @@ lose precision.
 \literalcode{prettyPrint n value} & Indented representation, using \literalcode{n} spaces per nesting level. Supply an integer; negative values are treated as zero. \\
 \bottomrule
 \end{longtable}
-The parser returns an \literalcode{Outcome}, while the accessors return
-\literalcode{Option} values. A program must import those modules to match
-\literalcode{OK} and \literalcode{ERR}, or \literalcode{SOME} and \literalcode{NONE}.
-Parse-error offsets count from zero
-in the input string's UTF-16 code units. Unicode escapes are decoded,
-including paired surrogate escapes; malformed or unmatched surrogate
-escapes produce an error.
+The conversion keeps the last value of a repeated object key and discards
+member order and the original spelling of numbers. Numbers use the runtime's
+floating-point representation, so large integers can lose precision.
+When printing, you must supply finite numbers and the compatible value
+forms described above to obtain valid JSON. The printers do not check
+numbers before formatting them, and they print unsupported runtime types
+as \literalcode{null}.
 
-The printers represent unsupported runtime types as \literalcode{null} and pass
-numbers to the ordinary number formatter, without validating them. A caller
-requiring valid JSON output must supply finite numbers and the compatible
-value forms described above. The parser checks nesting internally, but
-this check provides no practical bound on memory use; resource exhaustion
-need not produce an \literalcode{ERR} result.
+A parse error reports an offset counted from zero in UTF-16 code units.
+Unicode escapes are decoded, including paired surrogate escapes;
+malformed or unmatched surrogate escapes produce an error. The parser
+also checks nesting internally, but that check does not provide a practical
+bound on memory use. Resource exhaustion need not return an \literalcode{ERR}
+result.
 
 \subsection{S-expressions: \literalcode{Sexp}}
 \label{sec:lib-sexp}
@@ -60,8 +59,9 @@ to inspect parser results.
 Lists use parentheses. Whitespace separates forms; a semicolon begins a
 comment ending at the next newline. Double-quoted strings accept escaped
 quotes, backslashes, \literalcode{\n}, \literalcode{\t}, \literalcode{\r}, and four-digit
-\literalcode{\uXXXX} escapes. Atom text excludes whitespace, parentheses, quotes,
-and semicolons. Use \literalcode{STR} for text that is not atom-shaped.
+\literalcode{\uXXXX} escapes. Atom text excludes whitespace, parentheses,
+quotes, and semicolons. Text containing these characters must be represented
+by \literalcode{STR} rather than \literalcode{ATOM}.
 \begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
 \toprule Operation & Contract \\\midrule\endhead
 \literalcode{parse source} & One form as \literalcode{OK sexp}; a detected syntax error or further non-comment input gives \literalcode{ERR {reason, offset}}. \\
@@ -75,10 +75,10 @@ Offsets are zero-based UTF-16 positions. The printer emits a manually
 constructed \literalcode{ATOM} payload directly, without validation or quoting.
 An arbitrary payload therefore need not parse back to the same atom.
 
-The reader has a known limitation on literal NUL outside a quoted string.
-Its atom scan can fail to advance, causing \literalcode{parseAll} or list parsing
-to fail to terminate. Such input is not accepted atom syntax. Deeply nested
-input also has no practical bound on the memory required by the reader.
+Literal NUL outside a quoted string is unsupported. It can stop the atom
+scanner from advancing, so \literalcode{parseAll} or list parsing may run
+indefinitely instead of returning an error. Deeply nested input also has
+no practical bound on the memory required by the reader.
 
 \subsection{Document layout: \literalcode{Pretty}}
 \label{sec:lib-pretty}
@@ -223,11 +223,13 @@ it through \literalcode{Html}. It supports hash-prefixed headings, paragraphs,
 fenced code, block quotations, ordered and unordered lists, task-list
 markers, pipe tables, and thematic breaks. Inline forms include emphasis,
 strong emphasis, strikeout, code spans, links, images, and line breaks.
-The implementation supports these forms without providing full CommonMark
-conformance. Each heading receives a document-unique identifier, called a
-slug. A nonempty slug becomes the heading's HTML \literalcode{id}. The heading
-operations expose these slugs so that a program can construct links to the
-headings.
+These forms do not cover the full CommonMark specification.
+
+Each heading receives an identifier, called a slug, that is unique within
+the document. Slugs are derived from ASCII letters and digits, spaces,
+and hyphens; numeric suffixes distinguish duplicates. A nonempty slug
+becomes the heading's HTML \literalcode{id}. The heading operations expose
+these identifiers so that a program can construct links to the headings.
 \begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
 \toprule Operation & Contract \\\midrule\endhead
 \literalcode{parse source} & Return the block list directly, without an \literalcode{Outcome} wrapper. Heading records receive document-unique slugs. \\
@@ -259,16 +261,14 @@ Inline forms are \literalcode{Text} and \literalcode{Code} with \literalcode{con
 \literalcode{Link} with \literalcode{url} and \literalcode{inline}; \literalcode{Image} with \literalcode{url}
 and \literalcode{alt}; and \literalcode{SoftBreak} and \literalcode{HardBreak}.
 
-Literal HTML in the source is rendered as escaped text.
-The renderer checks URLs with \literalcode{Html.isDangerousUrl}. A rejected URL
-produces a link without \literalcode{href}, or an image's alternative text.
-The URL-check limitations in
-Section~\ref{sec:lib-html} still apply. Unmatched inline delimiters can remain
-text, and an unclosed code fence extends to the end of input; these forms
-do not necessarily produce parsing errors. Heading slugs use ASCII letters
-and digits, spaces, and hyphens, with numeric suffixes distinguishing
-duplicates. The heading summaries provide the resulting slugs for links
-to the rendered headings.
+The parser can retain unmatched inline delimiters as text, and an unclosed
+code fence extends to the end of input. These forms do not necessarily
+produce parsing errors.
+
+When rendering the parsed document, literal HTML from the source becomes
+escaped text. URLs are checked with \literalcode{Html.isDangerousUrl}, subject
+to the limitations in Section~\ref{sec:lib-html}. A rejected URL produces
+a link without \literalcode{href}, or an image's alternative text.
 
 \subsection{Text templates: \literalcode{Template}}
 \label{sec:lib-template}
@@ -285,12 +285,12 @@ and rendered against several contexts, or compiled and rendered in one call.
 \literalcode{render source context} & Compile and render in one call. \\
 \bottomrule
 \end{longtable}
-Import \literalcode{Outcome} to inspect the result. Error records have
-\literalcode{reason} and \literalcode{offset}; missing-variable errors also carry
-\literalcode{path}. Source offsets use UTF-16 positions, though some error cases
-report zero rather than an exact location. The library returns these
-results for the errors it handles explicitly. Ill-typed values or forged
-compiled templates can also cause runtime failures outside that handling.
+Import \literalcode{Outcome} to inspect the result. An error record contains
+\literalcode{reason} and \literalcode{offset}; a missing-variable error also
+contains \literalcode{path}. Offsets count UTF-16 positions, although some
+errors report zero rather than an exact location. Values of the wrong
+type or malformed compiled templates can cause runtime failures instead
+of returning \literalcode{ERR}.
 
 The template delimiters and control forms are:
 \begin{verbatim}

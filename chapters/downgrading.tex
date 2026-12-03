@@ -73,16 +73,19 @@ The DC privilege test is:
  \quad\land\quad
  (I_{\rm from}\land I_A\Rightarrow I_{\rm to}).
 \]
-The first conjunct requires the target confidentiality together with the
-authority to imply the source confidentiality. The second requires the
-source integrity together with the authority to imply the target
-integrity. These checks distinguish permission to release from permission
-to strengthen integrity. The nonmalleability conditions below impose
-additional requirements on either operation.
+For a public target, $S_{\rm to}$ is true. Releasing Alice-confidential
+data then requires $S_A\Rightarrow\mathit{alice}$: the capability must
+supply the confidentiality permission removed from the label. If the
+target retains Alice's restriction, that permission need not be supplied
+by authority. The integrity conjunct has the corresponding role for
+endorsement: the source integrity and authority together must justify the
+requested integrity. The nonmalleability conditions below check further
+whether the data and control dependencies permit this use of authority.
 
 When authority for declassification is not sufficient, Troupe returns an error message.
-The next program has sufficient authority to declassify its value, but
-retains a separate blocking dependency.
+Sufficient authority does not, however, remove every dependency recorded
+by a computation. In the next program, the value is declassified but the
+thread retains a separate blocking dependency.
 \guideexample{tests/rt/pos/ifc/declassify_with_block01.trp}{Value declassification leaves a separate progress dependency.}
 The declaration of \literalcode{x} assigns Alice's label to the Boolean.
 Testing that Boolean in the next declaration introduces a blocking
@@ -96,31 +99,40 @@ helpers that combine value and progress downgrading.
 
 \subsection{Operand labels}
 \label{sec:operand-labels}
-The authority and target are themselves labeled values. Their selection
-may depend on protected data, so value downgrading uses an effective
-control label that includes the ambient program counter and the labels on
-both operands. A secret or insufficient-integrity choice of capability or
-destination is consequently part of the downgrade's control dependency.
+The authority and target are themselves labeled values. Suppose a program
+chooses a public target in one branch of an Alice-secret condition and a
+confidential target in the other. The chosen label now depends on Alice,
+even after execution has left the branch. Returning a public result only
+in the first case would reveal that choice.
 
-Suppose a program chooses its target label by testing an Alice-secret
-condition. Even if the requested target is public, obtaining the result
-of that choice can reveal information about Alice. The result of the
-downgrade must therefore retain the dependency on the choice. This lower
-bound on its label is called the \emph{occurrence floor}; it includes the
-effective control context and the operand labels. Consequently, a
-successful result can have a higher label than the requested target.
-The runtime also raises the blocking label before deciding whether the
-downgrade succeeds, since either outcome can reveal operand information.
+Value downgrading therefore accounts for the labels on the capability and
+target as well as the current program counter. These labels participate
+in the checks on the control context. They also contribute to the
+\emph{occurrence floor}, the lower bound retained by a successful result.
+In the example, requesting a public target does not remove the dependency
+on Alice introduced by choosing that target. The argument tuple's label
+also contributes to this floor.
+
+Failure needs the same care. Whether a downgrade succeeds can disclose
+which capability or target was chosen, or which source label is being
+changed. The runtime incorporates those dependencies into the blocking
+label before deciding the check, so a failed downgrade does not erase
+them.
 
 For aggregates, downgrading the outer label preserves the labels on captured
-and nested values. Library operations that traverse containers provide
-separate contracts, described in Part~\ref{part:library}.
+and nested values. For example, declassifying a pair leaves the labels on
+its two elements unchanged. The deep downgrade helpers in
+Section~\ref{sec:ifcutil} also visit supported contents and apply a checked
+downgrade to each value they encounter.
 
 \subsection{Progress downgrading}
 \label{sec:progress}
-The earlier value-declassification example leaves a blocking dependency
-after releasing its value. To change that dependency, a program must
-request a separate downgrade of the blocking label.
+In the value-declassification example, testing \literalcode{x} leaves
+Alice's dependency in the blocking label. Removing \literalcode{z}'s
+confidentiality restriction, while preserving its Alice integrity, does
+not remove that blocking dependency. To permit a later public action whose occurrence
+depends on that test, the program must separately downgrade the blocking
+label.
 The operation \literalcode{blockdecl auth} lowers the confidentiality part of the blocking
 label towards the current program counter. The operation
 \literalcode{blockendorse auth} changes integrity, and the operation
@@ -176,10 +188,13 @@ Values retain their labels. The computation can still fail, block, or
 diverge; the scope imposes no time bound.
 
 \subsection{Type-label downgrading}
-The operations \literalcode{declassifyType}, \literalcode{endorseType}, and
-\literalcode{downgradeType} have
-the same three-argument shape, but operate on the type label. They retain
-the payload's restrictions. This is relevant when learning a value's shape
+The operation \literalcode{declassifyType} changes the confidentiality
+of the type label. The corresponding integrity operation is
+\literalcode{endorseType}, and \literalcode{downgradeType} changes both
+components. Each takes the tuple
+\literalcode{(value, authority, target)}. The contents retain their previous restrictions together with
+any additional dependencies introduced by the downgrade. This is relevant
+when learning a value's shape
 or entering a control-flow branch should be authorized without disclosing
 all of its contents.
 \guideexample{tests/rt/pos/ifc/declassifyType.trp}{The type downgrade preserves the data label.}
@@ -217,11 +232,16 @@ control label, its DC condition is:
  (S_A\lor I_{\rm from}\lor I_{\pc})\land S_{\rm to}
  \quad\Rightarrow\quad S_{\rm from}.
 \]
-In the example, the branch contributes Bob's integrity to $I_{\pc}$,
-while the source confidentiality requires Alice. Removing Alice's
-restriction at that point fails the condition, despite the root capability.
-The target confidentiality $S_{\rm to}$ also participates in the check,
-so the result depends on the particular release being requested.
+The value is constructed inside Bob's branch, so it acquires Bob's
+control dependency as well as Alice's explicit label. Its confidentiality
+is therefore $\mathit{alice}\land\mathit{bob}$ and its integrity is
+$\mathit{alice}\lor\mathit{bob}$. With a public target and root authority,
+the check would require
+$\mathit{alice}\lor\mathit{bob}\Rightarrow\mathit{alice}\land\mathit{bob}$,
+which does not hold. Bob's influence can determine whether Alice's
+information is released, and root authority does not make that influence
+acceptable. Keeping confidentiality restrictions in the target can change
+this judgment, because $S_{\rm to}$ participates in the implication.
 A label with $I\not\Rightarrow S$ is called corrupt;
 whether a no-op or partial downgrade from it is admitted still depends on
 the target and the other terms of the condition.
@@ -238,9 +258,14 @@ information. The implemented condition is:
 The first alternative admits changes that do not strengthen the integrity
 claim. The second requires the relevant influence to satisfy the
 confidentiality condition of both the data and the control context. \guideexample[firstline=6,firstnumber=6]{tests/rt/neg/ifc/nmifc/endorse-joint-integrity-transparency.trp}{The monitor rejects endorsement of the secret-dependent comparison.}
-Here the value \literalcode{u} may be influenced according to \literalcode{alice|bob}, while the
-comparison also depends on Bob's secret. Alice's endorsement authority
-satisfies the authority requirement, but the comparison fails transparency.
+Here \literalcode{h} is Bob-confidential, while the public value
+\literalcode{u} has integrity \literalcode{alice|bob}. Comparing them
+produces a Bob-confidential Boolean with the same possible influence as
+\literalcode{u}. Endorsing it to Alice integrity would strengthen the
+claim, so the first alternative does not apply. The second would require
+\literalcode{alice|bob} to imply Bob's confidentiality condition, which
+it does not. Thus Alice's endorsement authority satisfies the privilege
+check, but does not permit this secret-dependent comparison to be endorsed.
 
 These conditions describe the current runtime's downgrade guards and are
 covered by implementation tests. A proof of nonmalleability for the full

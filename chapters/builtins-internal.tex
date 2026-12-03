@@ -1,16 +1,20 @@
 \section{Implementation and diagnostic interfaces}
 \label{sec:builtins-internal}
-The runtime exposes several primitives used by generated code, the receive
-service, and diagnostic programs. This appendix describes their contracts,
-followed by the benchmark library and regression-fixture modules distributed
-with Troupe. Section~\ref{sec:reference} describes the application builtins,
-and Part~\ref{part:library} describes the application libraries. This organization
-describes their roles; it does not establish a separate API stability policy.
+The receive service, generated code, and diagnostic programs use runtime
+interfaces beyond the application operations in Section~\ref{sec:reference}.
+For example, the receive service inspects and consumes mailbox entries
+through separate primitives, while a diagnostic program can inspect the
+mailbox without applying the standard-I/O policy. This appendix describes
+those interfaces, followed by the benchmark library and regression-fixture
+modules distributed with Troupe. The application libraries are described
+in Part~\ref{part:library}.
 
-Most runtime primitives in this appendix can be called from Troupe source
-just like other builtins. The exception is \literalcode{$$authorityarg}, which is an
-internal compiler name. A compiler-recognized name also need not denote a
-working facility: the entries below identify defects in two legacy hooks.
+Most primitives documented here are callable from Troupe source. The name
+\literalcode{$$authorityarg} is an exception: it denotes a compiler binding,
+not an operation supplied by the runtime. Two legacy hooks also remain
+recognized despite defects that prevent their intended use; their entries
+describe those defects. Grouping these interfaces by purpose introduces
+neither an access restriction nor a separate API stability policy.
 
 \subsection{Compiler support}
 \label{sec:internal-compiler}
@@ -56,9 +60,10 @@ joins the argument's type label into the blocking label before it is read.
 \label{sec:internal-block-thread}
 This operation takes unit, marks the current thread as blocked in the
 scheduler, and yields control without returning a Troupe value. The
-receive service uses it when the handler list is empty. It is not a
-timed suspension or an operation that later returns unit; applications
-use \literalcode{sleep} or the receive interfaces for those purposes.
+receive service uses it when an empty handler list leaves no possible
+match. The call itself arranges no later return. A program that needs to
+resume after a delay uses \literalcode{sleep}; one that needs to wait for
+a message uses a receive operation with handlers.
 A nonunit argument fails the dynamic type check. The primitive itself
 does not check for normal execution state.
 
@@ -173,10 +178,11 @@ use \literalcode{receive}, \literalcode{rcvp}, or \literalcode{rcv}, whose
 handler ordering and receive regions are described in
 Section~\ref{sec:mailboxes}.
 
-Both inspection and removal address the \emph{zero-based index within an
-interval}: index zero means the first message whose presence label lies
-between the supplied bounds, not necessarily the first message in the
-mailbox. The selected value is the whole message pair
+Inspection and removal first select an interval of presence labels, then
+address messages within that interval by a zero-based index. Thus, index
+zero means the first message whose presence label lies between the supplied
+bounds; earlier messages outside the interval do not count towards the
+index. The selected value is the whole message pair
 \literalcode{(payload, metadata)}. Inspection leaves that pair in the
 mailbox; removal consumes it. If the requested indexed message is absent,
 the operation blocks until one is available.
@@ -188,8 +194,10 @@ counter and can therefore leave the operation waiting indefinitely.
 Each primitive requires normal execution state and checks the tuple
 arity and the indicated argument types.
 
-The following contracts use $PC$ for the current program counter and
-$L_i$, $L_l$, and $L_h$ for the value labels of the index and the two
+The checks and result labels depend on both the requested interval and
+the labels of the arguments used to select it. In the following contracts,
+$PC$ is the current program counter, and
+$L_i$, $L_l$, and $L_h$ are the value labels of the index and the two
 bound arguments. The bounds themselves are $lo$ and $hi$. An open receive
 region contributes its active ceiling $\Delta$ and floor $\Phi$, whose
 labels are $L_\Delta$ and $L_\Phi$. These quantities are flow bottom

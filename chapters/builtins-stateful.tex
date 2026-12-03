@@ -2,17 +2,20 @@
 % editorial/builtin-inventory.tsv.
 \subsection{Labels and authority}
 \label{sec:reference-label-operations}
-These operations inspect labels or construct labels and authority values.
-The distinction between a label and a held capability is explained in
-Section~\ref{sec:downgrading}. Labels use the model selected for the runtime.
+Label values describe policies; authority values provide the capabilities
+used to authorize a policy change. For example, constructing a label
+containing Alice's name does not give the program Alice's authority.
+The operations below inspect labels, generate fresh labels, or derive
+authority from capabilities already held by the program.
+Section~\ref{sec:downgrading} explains the authority order. All labels use
+the model selected for the runtime.
 \ifguideinternal
 Section~\ref{sec:dlm} describes the experimental DLM prototype.
 \fi
 
-As elsewhere in this reference, a tuple is one argument. Invalid argument
-shapes or types normally produce an error in the calling thread. Dynamic
-argument checks can raise the blocking label, even when the operation
-subsequently fails. Result labels also retain the dependencies of ordinary
+Dynamic argument checks can raise the blocking label, even when an
+invalid shape or type subsequently causes an error in the calling thread.
+The result-label rules below also retain the dependencies of ordinary
 function evaluation.
 
 \subsubsection{\code{authority}}
@@ -102,15 +105,21 @@ relabel a tuple's elements, a record's fields, or a closure's environment.
 Sections~\ref{sec:downgrading} and~\ref{sec:nmifc} explain the authority,
 integrity-preservation, and nonmalleability conditions.
 
-The target need not be the exact label on the result. The result retains
-an occurrence floor formed from PC and the labels on the argument tuple,
-authority, and target operand. For a value downgrade, the new value label
-is the target joined with that floor. The new type label is the meet of
-the old type label and the target, also joined with the floor. For a
-type-only downgrade, the new type label is the target joined with the
-floor, and the value label joins that new type label with the old value
-label. Thus a type-only operation preserves all restrictions on the
-contents, although it can add dependencies to their label.
+The requested target describes the change to the value, but the result
+also depends on where the call occurs and on the authority and target
+chosen by the computation. These dependencies are recorded by joining
+PC with the labels on the argument tuple, authority, and target operand.
+For a value downgrade, the new value label is the target joined with
+this dependency label. The new type label is the meet of the old type
+label and the target, joined with the same dependency label. Thus, even
+a successful call need not return a value classified exactly at its
+requested target.
+
+A type-only downgrade changes the type label by joining the target with
+the same dependencies. Its new value label is the join of this new type
+label and the old value label. The operation therefore preserves the
+restrictions on the contents, although it may add dependencies to their
+label. In both cases the labels of nested contents remain unchanged.
 
 Before deciding a downgrade, the runtime raises BL with the authority
 operand's label, the target operand's label, and the source label being
@@ -383,13 +392,18 @@ This authority combination differs from a data-flow join.
 
 \subsection{Message selection and receive regions}
 \label{sec:reference-receive-regions}
-The region interfaces authorize and delimit observations of a mailbox.
-Their ordering and occurrence conditions are described in
-Section~\ref{sec:mailboxes}. All operations in this group require normal
-execution state. A receive waits until an eligible message matches one
-of its handlers; an empty handler list blocks indefinitely. Pattern and
-guard evaluation is confined, but errors in the selected handler body
-have their ordinary behavior.
+A receive first limits the messages it may consider by their presence
+labels, then uses its handlers to select a matching message. It waits
+until a match is available; an empty handler list blocks indefinitely.
+Pattern and guard evaluation is confined, while the selected handler body
+runs with ordinary error behavior.
+
+Receive regions delimit these observations. When a region opens, the
+runtime checks authority and downgrading conditions to determine whether
+the region can later be closed. Section~\ref{sec:mailboxes} explains the
+nesting, matching order, and occurrence conditions. Both the receive
+operations and the operations that open and close regions require normal
+execution state.
 
 \subsubsection{\code{receive}}
 \begin{description}

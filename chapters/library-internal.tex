@@ -1,10 +1,10 @@
 \subsection{Benchmark measurements: \literalcode{Bench}}
 \label{sec:internal-bench}
-The \literalcode{Bench} module was written for the Savina benchmark programs
-in \literalcode{examples/savina/}. It measures a function at a sequence of input sizes.
-For each size it can repeat the measurement and check the returned result.
-The distributed benchmark examples use this interface to collect their
-timings.
+The Savina benchmark programs in \literalcode{examples/savina/} use
+\literalcode{Bench} to measure a function at several input sizes. For each
+size, the module runs an untimed warmup, repeats the measurement, and checks
+the returned results. The function being measured and its result checker
+are supplied by the benchmark program.
 \begin{description}
 \item[\literalcode{time f}.]
 Evaluate \literalcode{f ()} and return \literalcode{(result, elapsedMilliseconds)}.
@@ -36,8 +36,8 @@ The \literalcode{TestQuestions} module tests interactions in which the host
 delivers a question to a Troupe thread and waits for a Boolean reply.
 The function \literalcode{setProcess} chooses the recipient; subsequent calls
 to \literalcode{ask} schedule questions, and \literalcode{report} retrieves their
-outcomes. The host implements this service specifically for regression
-fixtures.
+outcomes. The recipient answers by calling the \literalcode{reply} function
+included in each message.
 \begin{description}
 \item[\literalcode{setProcess (auth, pid)}.]
 Choose the local thread that receives questions; root authority is required.
@@ -64,10 +64,12 @@ Reset the report records. This does not unregister the recipient or cancel
 already scheduled timers.
 \end{description}
 \subsubsection{VariantsDemo}
-This module is a fixture for syntactic-variant import tests. It declares
+The \literalcode{VariantsDemo} module supplies declarations and functions
+for testing the import of syntactic variants. It declares
 \literalcode{color = RED | GREEN | BLUE}, \literalcode{'a box = BOX of 'a}, and
 \literalcode{shape = CIRCLE of int | RECT of int * int}.
-Its functions are \literalcode{describe color}, returning the lowercase color
-name; \literalcode{unbox (BOX value)}, returning the payload; and
-\literalcode{area shape}, returning \literalcode{3 * r * r} for a circle or
-\literalcode{w * h} for a rectangle.
+The function \literalcode{describe color} returns the lowercase color name,
+and \literalcode{unbox (BOX value)} returns \literalcode{value}. The function
+\literalcode{area shape} matches the shape: for \literalcode{CIRCLE r} it returns
+\literalcode{3 * r * r}, and for \literalcode{RECT (w, h)} it returns
+\literalcode{w * h}.

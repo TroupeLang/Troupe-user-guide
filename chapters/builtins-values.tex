@@ -1,18 +1,19 @@
 \subsection{Numbers and big integers}
 \label{sec:builtins-numbers}
 The numeric primitives operate on ordinary numbers or on big integers.
-These are distinct runtime types: a big-integer operation requires big
-integers even when the corresponding numbers would have integral values.
+For example, \literalcode{bigAdd (1n, 2n)} adds two big integers, whereas
+\literalcode{bigAdd (1, 2)} fails its argument check. An ordinary number
+remains distinct from a big integer even when its value is integral.
 The \literalcode{Number} and \literalcode{BigInt} modules provide related
 library interfaces, described in Section~\ref{sec:library-values}.
 
-The entries below describe value and type labels separately where they
-differ. Argument checks also affect the blocking label: checking a number,
-string, or big integer joins its type label into the blocking label;
-checking a tuple, list, or record joins its outer value label. A failed
-check causes a runtime error, with the guard and sandbox behavior described
-in Sections~\ref{sec:guard} and~\ref{sec:sandbox}. These primitives take no
-authority argument; their individual entries state how labels propagate.
+Checking an argument can change the blocking label before a result is
+produced. A number, string, or big-integer check joins the argument's type
+label into BL; a tuple, list, or record check joins its outer value label.
+If the check fails, the call raises a runtime error, subject to the guard
+and sandbox behavior in Sections~\ref{sec:guard} and~\ref{sec:sandbox}.
+The result-label rules below describe the additional dependencies of a
+successful operation. None of these primitives takes an authority argument.
 
 \subsubsection{\code{floor}, \code{sqrt}}
 \begin{description}
@@ -230,21 +231,25 @@ includes value and type labels.
 while printing the value, including the outer value and the nested values
 the printer visits. Its type label is PC. Omitting printed labels does not
 remove these dependencies. Strings are represented with surrounding quote
-characters; containers use their ordinary printed forms.
-\item[Failure behavior] Any value is accepted. These operations produce
-a printed representation; they do not check serialization or parsing.
-The returned string need not be valid source text or reconstruct the
-original value.
+characters; containers use their ordinary printed forms. The result is
+intended for display: it need not be valid source text from which the
+original value can be reconstructed.
+\item[Failure behavior] There is no argument-type restriction.
 \end{description}
 
 \subsection{Byte encoding and compression}
 \label{sec:builtins-codecs}
-These primitives use a byte string to represent a sequence of bytes: each
-code unit has a value from 0 through 255. Compression encodes text as UTF-8
-before producing bytes; Base64 encodes those bytes for transport as text.
-The \literalcode{BytesAndZips} module in Section~\ref{sec:library-text} wraps
-the two decoding operations with \literalcode{Outcome} results. Those decoding
-primitives return tagged records, as described below.
+Compression and Base64 encoding serve different steps in preparing text
+for transport. Compression first encodes the text as UTF-8 and produces
+compressed bytes. Base64 represents bytes as printable text. Thus,
+\literalcode{base64Encode (gzip text)} compresses a string and encodes the
+compressed result. Between the two calls, the bytes are represented by a
+Troupe string whose code units have values from 0 through 255.
+
+Decoding can fail even when the argument is a string. The two decoding
+primitives report success or failure in tagged records, described below. The
+\literalcode{BytesAndZips} module in Section~\ref{sec:library-text} converts
+those records to \literalcode{Outcome} results.
 
 All four primitives take one string. Their results have value and type
 labels equal to the input's value label. In a returned record, this also
@@ -315,12 +320,11 @@ label.
 or non-string field name causes a runtime error. Replacing an existing
 field is permitted.
 \end{description}
-The current result-label calculation does not additionally join the
-original record's outer label. Checking that argument does join its label
-into the blocking label. This distinction matters when extending a record
-whose shape has a more restrictive label than the surrounding argument
-tuple; the primitive does not promise to preserve that label on the new
-record's outer value.
+The original record's outer label enters BL when the argument is checked,
+but it is not joined into the new record's outer labels. Consequently,
+when the record's shape is more restrictively classified than the argument
+tuple, that classification is retained as a blocking dependency; it is
+not necessarily retained on the returned record itself.
 
 \subsubsection{\code{recordToList}}
 \begin{description}

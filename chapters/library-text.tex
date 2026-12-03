@@ -59,11 +59,15 @@ Other Unicode whitespace is not included in this predicate.
 \end{description}
 
 \subsection{BytesAndZips}
-Compressed data and other byte sequences are represented as byte strings,
-with one code unit in the range 0--255 for each byte. Such a string need
-not encode text. The \literalcode{BytesAndZips} module can compress UTF-8 text
-into this representation and convert arbitrary byte strings to Base64
-for transport as text.
+The \literalcode{BytesAndZips} module compresses text and converts byte
+sequences to and from Base64. Bytes are represented by strings with one
+code unit in the range 0--255 for each byte. A byte string need not encode
+text; it may contain a compressed stream or other binary data.
+
+To send compressed text in Base64 form, combine the two encoders as
+\literalcode{base64Encode (gzip text)}. Decoding reverses these steps: first
+decode the Base64 text, then decompress the bytes. Each decoding step
+returns an outcome so that the program can handle malformed input.
 \begin{description}
 \item[\literalcode{gzip text}.]
 Encode text as UTF-8 and compress it, returning a byte string.
@@ -77,11 +81,10 @@ Encode a byte string as Base64 text.
 Return an outcome containing the decoded byte string. Invalid Base64
 produces \literalcode{ERR {reason}}; whitespace is ignored.
 \end{description}
-Passing a non-byte string where bytes are required is a calling error.
-Likewise, text with an unpaired surrogate cannot be UTF-8 encoded by these
-operations. Such failures are not converted into ordinary data-error
-outcomes. For composition, \literalcode{base64Encode (gzip text)} produces text
-suitable for transport; decode Base64 before decompressing the result.
+The error outcomes above describe data that could not be decoded. A wrong
+argument is handled differently: passing a non-byte string where bytes
+are required causes a runtime error, as does passing text with an unpaired
+surrogate to the UTF-8 encoder. These failures are not returned as outcomes.
 
 \subsection{Hash}
 Hash functions associate values with numeric results for use in collections.

@@ -11,49 +11,43 @@ explicitly using the descriptor values \literalcode{stdin},
 \literalcode{fwrite (stdout, text)} passes the standard-output descriptor
 to the operation that writes the string \literalcode{text}.
 
-These descriptors identify streams local to the host. They carry no
-authority capability, and an ordinary print or line read takes no authority
-argument. Both the descriptors and the operations are ambient builtins,
-so they are available in imported Troupe modules as well as main programs.
-Their use is still subject to the information-flow checks described below.
-
-The host runtime has one current standard-I/O channel label, shared by its
-threads and by these three descriptors. Its initial value comes from runtime
-configuration; in the absence of an override it is \literalcode{ROOT}. With DC,
-the channel's integrity and confidentiality components constrain output
-independently. The policy ROOT permits maximal confidentiality but requires root
-integrity, so output influenced by less trusted inputs can still be rejected.
-The channel policy thus specifies both the observations and the influences
-accepted by the external environment.
-
-\begin{description}
-\item[\literalcode{print value}.]
-Render a value without its security-label annotations and append a newline
-to standard output. Rendering an aggregate observes its displayed contents.
-\item[\literalcode{printString text}.]
-Write a string and a newline to standard output.
-\item[\literalcode{printWithLabels value}.]
-Render a value with its security-label annotations and append a newline.
-It is subject to the same channel policy as ordinary output.
-\item[\literalcode{fwrite (descriptor, text)}.]
-Write a string to \literalcode{stdout} or \literalcode{stderr} without adding a newline.
-\item[\literalcode{fwriteln (descriptor, text)}.]
-Write a string followed by a newline to either output descriptor.
-\item[\literalcode{fwritelnWithLabels (descriptor, value)}.]
-Render a value with label annotations, then append a newline to the selected
-output descriptor.
-\item[\literalcode{inputLine ()}, \literalcode{freadln stdin}.]
-Consume one line from standard input. A buffered line can be returned
-immediately; otherwise the calling thread waits. The line's classification
-is the channel label in force when the read is requested.
-\end{description}
-The following program uses the output operations and then reads a line:
+The following program writes several lines and then reads a line from
+standard input:
 \guideexample[firstline=3,lastline=10,firstnumber=3]{tests/rt/pos/stdio-ambient/ambient-names.trp}{The program writes to standard output and reads one input line.}
-The first five declarations write to standard output. The declaration of
-\literalcode{name} then waits for a line unless one is already buffered,
-and the final expression prints the string obtained from that read. When
-run interactively, the line comes from the terminal; the accompanying
-\literalcode{.trp.input} file supplies it during testing.
+The first five declarations print to standard output. The call to
+\literalcode{print} displays a value, while \literalcode{printString}
+expects a string. Both append a newline. The operation
+\literalcode{printWithLabels} also displays the value's security labels.
+The next two calls use the descriptor \literalcode{stdout} explicitly:
+\literalcode{fwriteln} writes a string followed by a newline, and
+\literalcode{fwritelnWithLabels} displays a value with its labels followed
+by a newline. To write a string without a newline, use \literalcode{fwrite}.
+These three descriptor-based operations can also write to
+\literalcode{stderr}.
+
+The declaration of \literalcode{name} reads one line using
+\literalcode{inputLine ()}. If a line is already buffered, the call can
+return immediately; otherwise the thread waits. The final expression
+prints the line with a prefix. When run interactively, the program reads
+from the terminal. The call \literalcode{freadln stdin} is another way
+to read a line.
+
+\begin{samepage}
+These operations and the three descriptors are available without an
+import, including inside library modules. Reading or printing takes no
+authority argument, and a descriptor does not grant authority. The
+information-flow monitor checks whether the calling thread may perform
+the requested input or output.
+\end{samepage}
+
+\paragraph{The channel label.}
+Standard input, standard output, and standard error share one channel
+label for all threads in the runtime. Its initial value comes from runtime
+configuration and defaults to \literalcode{ROOT}. Both components of a DC
+label matter here. ROOT allows output at any confidentiality level but
+requires root integrity. Consequently, a program can still be prevented
+from printing a value if that value was influenced by a less trusted input.
+An ordinary line read labels the returned string with the channel label.
 
 Before an output, the monitor raises the current PC to include the blocking
 label. The resulting PC, argument labels, descriptor label where applicable,
@@ -63,51 +57,46 @@ apply to \literalcode{stderr} and to output containing label annotations.
 Passing \literalcode{stdin} to an output operation, or an output descriptor to
 \literalcode{freadln}, is also an error.
 
-Consuming input is an observable channel effect too: a later reader no longer
-sees the consumed line. The same channel-effect check applies before the read,
-and the thread's blocking label then incorporates the selected input label.
+Reading a line also affects other threads: once one thread consumes the
+line, another cannot read it. The same channel check therefore applies
+before the read, and the thread's blocking label then incorporates the selected input label.
 The input buffer and pending readers are shared by the runtime. Each line
 is delivered to the thread that requested it, rather than copied to every
 thread.
 
-The line-read interface returns strings, not \literalcode{Option} values. The current
-implementation does not turn end-of-input into a distinguished return value;
-a read waiting for a line is not guaranteed to finish merely because the
-input stream closes. The \literalcode{Tty} library provides a terminal-event
+A line read returns a string. The current implementation has no separate
+return value for end-of-input: a thread waiting for a line may remain
+blocked after the input stream closes. The \literalcode{Tty} library provides a terminal-event
 interface with an explicit EOF event.
 
 \paragraph{Input classification and channel policy.}
-An ordinary read classifies its result with the current channel label.
-Sometimes an application needs to choose a label for one input without
-changing subsequent reads, or to change the channel policy for all
-threads. These are separate privileged operations. Both are bounded by
-the standard-I/O label selected at startup: that fixed label must act
-for the requested label under the authority relation described in
-Section~\ref{sec:downgrading}.
-\begin{description}
-\item[\literalcode{freadlnAtLevel (stdin, auth, label)}.]
-Read one line at the supplied label without changing the channel label.
-The operation requires root authority. The fixed startup label must act for
-the requested label, and the consumption effect must still pass the current
-channel check. Labels on the tuple, descriptor, authority, and label argument
-participate in that effect. The blocking label incorporates the requested
-read label.
-\item[\literalcode{setStdioLevel (auth, label)}.]
-Change the channel label for all threads until another successful change.
-This requires root authority and the same startup bound. The change itself
-must pass the channel-effect check against the channel's current label,
-including the labels of the authority and target operands.
-\end{description}
-The startup bound is fixed: changing the current label does not change which
-labels the startup policy authorizes later. A pending read retains the read
-label selected when it was requested, even if another thread changes the
-channel before input arrives. These checks use the startup label's
-\emph{acts-for} relation, not merely the data-flow order.
+A program can read one line at a specified label using
+\literalcode{freadlnAtLevel (stdin, auth, label)}. It requires root authority and leaves the channel
+label unchanged. In the following example, the first read requests bottom
+and the second uses the ordinary channel label:
 \guideexample[firstline=6,lastline=10,firstnumber=6]{tests/rt/pos/stdio/freadln-at-level.trp}{An explicitly classified input precedes an ordinary line read.}
-The first read uses root authority to request bottom as the line's
-classification. The returned label is displayed by \literalcode{printWithLabels}. The second read is ordinary, so its line carries the current
-channel classification; the first read did not change it. The example
-receives two lines from its accompanying \literalcode{.trp.input} file.
+The first call to \literalcode{printWithLabels} displays the line read at
+bottom. The second displays the line read with the channel's label. The
+first read has not changed the classification of the second.
+
+To change the channel label itself, use
+\literalcode{setStdioLevel (auth, label)}. This also requires root authority.
+The change affects all threads and remains in force until the next
+successful change. A read that is already waiting for input retains the
+label selected when it was requested.
+
+Both operations are bounded by the standard-I/O label selected at startup.
+That label must act for the requested label under the authority relation
+explained in Section~\ref{sec:downgrading}. Changing the current channel
+label does not change this startup bound. The check uses the acts-for
+relation, not the data-flow order.
+
+Reading at a specified label must still pass the ordinary channel check
+before consuming a line. Labels on the tuple, descriptor, authority, and
+label argument contribute to this check; the requested input label then
+contributes to the thread's blocking label. Changing the channel label is
+itself an effect on the channel. It must pass the check against the current
+channel label, including the labels of the authority and target operands.
 
 Standard I/O operations explicitly reject the confined matching state used
 by receive guards and the confined state used by a sandbox. In a receive,
@@ -122,33 +111,30 @@ A program can preserve a value for later use by saving it in the host's
 persistence store. The operation \literalcode{save (auth, name, value)}
 serializes the value: it records a representation from which
 \literalcode{restore name} can reconstruct it. The string
-\literalcode{name} identifies the saved entry. On the Node host, \literalcode{"records"} names
-\literalcode{./out/saved.records.persist.json}, relative to the runtime's working
-directory. Saving under an existing name replaces its stored contents.
-The Node store does not create the \literalcode{out} directory; it must exist.
-
-\begin{description}
-\item[\literalcode{save (auth, name, value)}.]
-Require root authority, serialize the value and its reachable environment,
-and write it to the persistence store. Return unit on the ordinary successful
-Node path. The current PC is joined into the saved outer value label;
-serialization retains nested value and type classifications.
-\item[\literalcode{restore name}.]
-Read and decode the named value, returning it to the suspended calling thread.
-No authority argument is required. Read, JSON-decoding, deserialization, and
-dependency-linking failures are reported as errors in that thread, rather than
-as \literalcode{ERR} values.
-\end{description}
+\literalcode{name} identifies the saved entry. The following example saves a record and reads it back:
 \guideexample{tests/rt/pos/core/record-save-restore.trp}{The program saves a record and restores its fields.}
 The program first constructs \literalcode{r}, saves it under
 \literalcode{"records"}, and restores that entry into \literalcode{r1}.
 The final equality compares the reconstructed record with the original.
 Its fields and values are preserved by the round trip.
 
-These operations use a host persistence store. On Node this is an ordinary
-file write/read. The browser host uses its configured origin-private storage;
-a browser save queues a write, and a following restore waits for that queue.
-The physical storage location therefore depends on the host.
+On the Node host, the name \literalcode{"records"} identifies the file
+\literalcode{./out/saved.records.persist.json}, relative to the runtime's
+working directory. The \literalcode{out} directory must already exist;
+\literalcode{save} does not create it. Saving under an existing name
+replaces that entry.
+
+Saving requires root authority. The runtime joins the caller's PC into
+the saved value's outer label and preserves the labels on its contents,
+including their type labels. Restoring needs no authority argument.
+If the entry cannot be read or decoded, or a code dependency cannot be
+resolved, the calling thread reports an error; \literalcode{restore} does
+not return an \literalcode{ERR} value.
+
+On Node, \literalcode{save} writes the file and returns unit. The browser
+host uses its configured origin-private storage. There, saving queues a
+write, and a subsequent restore waits for that queue. The physical storage
+location therefore depends on the host.
 
 \paragraph{Serializable values and dependencies.}
 Ordinary data aggregates, labels, authorities, process identifiers, big
@@ -163,8 +149,8 @@ rejected, including when a surrounding aggregate or captured environment
 contains them. Standard descriptors are local host objects and cannot be
 serialized. A source-level function can refer to an ambient builtin by name
 without capturing that builtin as a first-class value. In the following
-example, the complete fixture saves \literalcode{fn () => random} under the name
-\literalcode{"serialize06"}. The excerpt restores this ordinary closure,
+example, the function \literalcode{fn () => random} has been saved under
+the name \literalcode{"serialize06"}. The code restores this function,
 calls it to obtain the builtin, and then calls that builtin. The builtin
 itself is resolved after restoration; it was not stored as a captured value.
 \guideexample[firstline=10,lastline=14,firstnumber=10]{tests/rt/pos/core/serialize06.trp}{A restored closure resolves a builtin by name (excerpt).}
@@ -174,24 +160,24 @@ Here \literalcode{exit} is passed as the value to save. The serializer
 encounters a builtin function value and rejects it; there is no ordinary
 Troupe closure whose body can resolve the name after restoration.
 The restriction on sandbox resumptions also applies when another function
-captures them. Persistence records values, rather than checkpoints of active
-scope capabilities, thread monitoring state, or open receive regions.
+captures them. Saving a value does not preserve the active computation, its monitor
+registrations, or its open receive regions.
 
-Quarantine labels are tied to their source and session. Persistence rejects
-quarantined labels in the value, nested structures, captured environments,
-label values, or held authorities. The serializer also rejects a quarantined
-classification introduced by the serialization context. Any permitted
-processing or downgrading must pass its ordinary checks before the resulting
-value can be saved. Persistence itself provides no quarantine-release step.
+A value received from another node may have been quarantined, as described
+in Section~\ref{sec:network}. Such a value cannot be saved and restored to
+remove its quarantine. Saving rejects quarantine labels anywhere in the
+value, including its contents, a function's captured bindings, label values,
+and authorities. It also rejects quarantine introduced by the context in
+which serialization takes place. Any processing or downgrading needed
+before saving must satisfy the ordinary monitor checks.
 
-A saved closure can still depend on code outside its own body. It may
-refer to a Troupe library, a program module identified by its content
-hash, or a native module. Restoration must link those references to
-implementations available on the restoring host. Program-module code does not become an independent
-bundle inside the saved value: its recorded hash must be resolvable through
-the restoring program's dependencies. Native implementations likewise must
-be registered on that host. A missing dependency can therefore make restore
-fail even when the JSON file is readable.
+Restoring a function also requires the code on which it depends. A reference
+to a library or native module is resolved using the implementation available
+on the restoring host. A reference to a program module records its content
+hash, which must be present in the restoring program's dependencies. The
+saved function does not include that module as a self-contained program.
+Consequently, a readable persistence file is not sufficient if a required
+library, module, or native implementation is missing.
 
 \paragraph{Trust in the persistence store.}
 The persistence format preserves labels; it does not encrypt the file or
@@ -201,13 +187,10 @@ are trusted input. Application data from untrusted files instead requires
 an input interface such as \literalcode{SimpleFileIO}, followed by explicit parsing
 and validation.
 
-The explicit persistence operations are separate from the
-\literalcode{SimpleFileIO} file service and its configured root. They do not use
-standard-I/O channel checks either. The current \literalcode{save}/\literalcode{restore}
-entry points also lack the explicit confined-state rejection used by the
-standard-I/O operations. This is a limitation of the current persistence
-interface: a receive guard or sandbox does not establish confinement of
-arbitrary persistence effects. Programs should invoke persistence from
-ordinary application code using a trusted store. The record example establishes that the saved value can be reconstructed.
-It does not establish a noninterference property for the effects on the
-underlying store.
+The persistence store is separate from the files accessed through
+\literalcode{SimpleFileIO}; that library's configured root does not restrict
+\literalcode{save} or \literalcode{restore}. These operations also lack the
+standard-I/O channel checks and the checks that prohibit ordinary I/O inside
+guards and sandboxes. Programs should therefore use persistence outside
+confined evaluation and keep the store trusted. Placing a save operation
+inside a sandbox does not prevent it from modifying the store.

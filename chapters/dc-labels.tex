@@ -23,15 +23,22 @@ principal's authority. Nor does the name identify or authenticate a network
 node; network identities and trust assignments are described in
 Section~\ref{sec:network}.
 
-Components are positive formulas: \literalcode{&} is conjunction, \literalcode{|} is
-disjunction, and parentheses group subexpressions. Conjunction binds more
-tightly. There is no principal negation. For confidentiality, the formula
-\literalcode{alice & bob} requires both restrictions, whereas the formula
-\literalcode{alice | bob} allows either alternative. For integrity, the
-formula \literalcode{alice | bob} admits influence from either alternative; a computation
-depending on both kinds of input must account for both possible influences.
-The formulas describe the policy on the value. They do not assert that a
-cryptographic signature has been checked.
+A component can combine several principals. For confidentiality,
+\literalcode{alice & bob} requires both Alice's and Bob's restrictions,
+whereas \literalcode{alice | bob} permits either alternative. The symbols
+\literalcode{&} and \literalcode{|} denote conjunction and disjunction;
+conjunction binds more tightly, and parentheses can change the grouping.
+These are positive formulas: the language has no principal negation.
+
+The same formula syntax is used for integrity, but the order of permitted
+changes is different. A value classified with Alice's integrity may be
+used where either Alice's or Bob's influence is permitted, so its integrity
+can be weakened from \literalcode{alice} to \literalcode{alice | bob}.
+Strengthening it in the reverse direction requires an authorized integrity
+change, called \emph{endorsement}.
+The flow relation below makes this distinction precise. These labels
+record the policy under which the runtime treats a value; assigning one
+does not establish that a cryptographic signature has been checked.
 
 The constant $\mathsf{true}$ denotes the empty conjunction, and the
 constant $\mathsf{false}$ denotes the impossible formula. In source, true is written
@@ -152,15 +159,18 @@ integrity. The resulting label can therefore be more restrictive than the
 literal appearing after \literalcode{raisedTo}.
 
 The following example shows how to create labeled values and how explicit dependencies are propagated.
-The bindings shown here classify three numeric inputs. The first,
-\literalcode{x}, has Alice's confidentiality restriction and strongest
-integrity. The second, \literalcode{y}, has Bob's confidentiality restriction
-and records Bob's possible influence. The third, \literalcode{z}, is public
-and has a compound integrity formula. Adding these values accumulates
-their confidentiality requirements by conjunction and their possible
-influences by disjunction. The complete program also binds a fourth input
-and returns the sum of all four.
+The excerpt contains three bindings from a program that adds its inputs:
 \guideexample[firstline=2,lastline=4,firstnumber=2]{tests/rt/pos/ifc/dc01.trp}{The inputs carry distinct confidentiality and integrity policies (excerpt).}
+The value \literalcode{x} has Alice's confidentiality restriction and
+strongest integrity. The value \literalcode{y} adds Bob's confidentiality
+restriction and possible influence. Their sum must therefore be protected
+by \literalcode{`<alice & bob;bob>`}: both confidentiality requirements
+remain, while the result can no longer claim the strongest integrity of
+\literalcode{x}. Adding the public value \literalcode{z} introduces no new
+confidentiality requirement, but its integrity formula also contributes to
+the result. The complete program binds a fourth input and returns the sum
+of all four. Section~\ref{sec:monitoring} shows how such dependencies appear
+in the printed result.
 
 \subsection{Tagset notation}
 Tags are abstract identifiers, e.g., \tag{alice}, \tag{bob}, \tag{secret},

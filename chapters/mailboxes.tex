@@ -24,13 +24,14 @@ Those tests run in a confined matching phase: they cannot print, send a
 message, spawn a thread, or perform another receive. The selected handler's
 body can perform those operations after matching has finished.
 
-Matching also has an observation bound. If a test could inspect arbitrary
-protected data and report only whether it matched, that Boolean outcome
-could disclose the data. The bound constrains which dependencies the test
-may observe during selection.
-
-The explicit \literalcode{guard} operation uses related confinement machinery;
-its bounds and fallback behavior are explained in Section~\ref{sec:guard}.
+A guard can also reveal information through its success or failure.
+For example, testing whether a secret number is zero can decide which
+message is removed, even if the handler body never uses that number.
+The matching phase therefore limits what the test may observe. The
+presence interval described below contributes to this bound; selecting a
+handler cannot silently discard dependencies introduced by its test.
+Section~\ref{sec:guard} describes the related confinement used by the
+explicit \literalcode{guard} operation.
 
 \subsection{Message presence and payload labels}
 The implicit information flows are further propagated between processes.
@@ -67,12 +68,19 @@ even when the message actually selected has a low presence label.
 
 \subsection{Receive regions}
 While such a form of general receive over an interval of levels is useful, it is also too powerful
-and needs to be further constrained. In general, one can encode an entire secret in the structure
-of the mailbox. To prevent such programs, Troupe provides receive regions
-that constrain receives on an interval. An interval observation is authorized
-by such a region. The scoped form
-\literalcode{region lo, hi with auth in expression end} establishes the
-region in which the operation \literalcode{rcv} performs the observation.
+and needs to be further constrained. Suppose a mailbox contains two public
+messages and a secret condition decides whether to remove the first one.
+A later public receive can then reveal the condition by the message it
+obtains. In general, one can encode an entire secret in the structure
+of the mailbox.
+
+Troupe uses receive regions to constrain these observations and changes.
+The scoped form
+\literalcode{region lo, hi with auth in expression end} opens a region
+for the evaluation of \literalcode{expression}. Within it, a receive may
+search the indicated interval, subject to the checks on the current
+control context. On completion, the region attempts to restore the earlier
+mailbox range using the authorization established at its open.
 Part~\ref{part:library} describes the standard-library receive helpers
 built on this mechanism.
 
@@ -146,11 +154,14 @@ secret could encode that secret in the mailbox left for a later public
 receive. The next program is rejected at the receive.
 \guideexample[firstline=6,firstnumber=6]{tests/rt/neg/ifc/lclear-implicit-receive.trp}{The monitor rejects secret-dependent consumption at a public mailbox point.}
 
-Opening or closing a region under a protected condition also creates a
-dependency. The close checks must account for its occurrence even when the
-caller holds the region capability. Region operations thus depend on the
-program counter, blocking label, interval, and nesting discipline as well
-as on authority.
+The same problem arises if a secret condition decides whether a region
+is closed: later receives could observe the restored range in one case
+and the wider range in the other. Possession of the capability is therefore
+only part of the close check. The current PC joined with the capability's
+own label must flow both to the PC recorded at the open and to the region's
+lower bound. The capability must also certify the region, and all inner
+regions must already have closed. The blocking label retains the
+capability's dependency even when a close is rejected.
 
 \subsection{Message metadata and quarantined arrivals}
 A message can carry information about its arrival as well as its payload.
@@ -164,12 +175,12 @@ namespace. Such an arrival also carries a receiver-created capability in
 \literalcode{quarantineAuth}. Matching either field still takes place in
 the confined matching phase and grants no additional permission for I/O.
 
-The current interface handles quarantined data using ranged receive and
-metadata. It has no separate \literalcode{qreceive} primitive. Quarantine changes
-the policy namespace of an unsupported incoming claim; it is not an
-endorsement of the payload. Section~\ref{sec:quarantine} explains the
-corresponding network boundary.
+Ranged receive and metadata provide the interface for handling these
+arrivals; there is no separate \literalcode{qreceive} primitive.
+Quarantine allows the receiver to distinguish unsupported remote claims
+from its local policies without endorsing the payload. The next section
+explains how the receiver makes that distinction.
 
-The region protocol differs from the older
-\literalcode{raisembox}/\literalcode{lowermbox} interface in its capabilities,
-certification, and scope-close conditions.
+Programs using the older \literalcode{raisembox}/\literalcode{lowermbox}
+interface need to use the region protocol instead: its capabilities,
+certification, and conditions for closing a scope are different.

@@ -69,9 +69,10 @@ and trustmaps needed for the example.
 The generated \literalcode{listing-checks.json} records the commands,
 selected sources, implementation revision, workspace state, and results.
 The report and its logs are stored alongside the edition's listing manifest.
-The report covers the imported examples;
-the implementation's full CI suite is a separate check. Changes to the
-implementation or a listing require a new run to produce an up-to-date report.
+These records associate the observed results with the sources and
+implementation used for that run. After changing either, run the checks
+again before relying on the report for the revised guide. The checks cover
+the imported examples; the implementation's full CI suite is separate.
 
 \subsection{Implementation and research references}
 The following files are useful companions to the explanations in this PDF:
@@ -79,6 +80,13 @@ The following files are useful companions to the explanations in this PDF:
  \item The files \literalcode{Troupe/docs/INSTALL.md},
  \literalcode{DEVELOPMENT.md}, and \literalcode{MODULES.md} describe
  installation, development commands, and module identities.
+ \item The compiler driver is defined in
+ \literalcode{Troupe/compiler/app/Main.hs}. The file
+ \literalcode{compiler/src/Pipeline.hs} defines compilation stages and
+ interface emission. Library discovery and manifest checks are implemented
+ in \literalcode{compiler/src/ProcessImports.hs}.
+ \item The scripts \literalcode{scripts/troupe-common.sh} and
+ \literalcode{local.sh} implement the compile-and-run wrapper's argument routing.
  \item DC flow, authority, and nonmalleability judgments are implemented in
  \literalcode{Troupe/rt/src/levels/DCLabels/dclabel.mts}. The module
  \literalcode{rt/src/downgrading.mts} accounts for operand dependencies

@@ -6,8 +6,7 @@ dynamic information flow control.
 information flow control.
 
 This edition describes \troupelang\ \guideversion. The date on the title
-page identifies the manual edition. Appendix~\ref{sec:reproduce} describes
-the implementation records and checks associated with its examples.
+page identifies the manual edition.
 
 \subsection{Background and influence}
 The design of \troupelang\ is influenced by a number of programming languages and systems. With respect to 
@@ -29,13 +28,12 @@ Section~\ref{sec:dlm} describes the experimental DLM prototype.
 \fi
 
 \subsection{Compilation and execution}
-The guide assumes an installed Troupe system. The installation instructions
-in \literalcode{docs/INSTALL.md} specify the required Haskell, Node.js, and
-TypeScript tools. In the implementation directory, the command
-\literalcode{make all} installs dependencies and builds the compiler,
-runtime, libraries, and networking tools. The corresponding individual
-build targets are \literalcode{make compiler}, \literalcode{make rt}, and
-\literalcode{make lib}. Libraries must be rebuilt after a compiler change.
+The following examples assume that Troupe is installed. See
+\literalcode{docs/INSTALL.md} in the implementation repository for the
+prerequisites. From that directory, \literalcode{make all} builds the
+compiler, runtime, libraries, and networking tools. The commands below
+are also run from that directory. Part~\ref{part:tools} describes the
+individual build and execution options.
 
 \subsection{A minimal \troupelang\ program}
 We start with an example of a small \troupelang\ program that returns number 42 as its result.

@@ -2,7 +2,11 @@
 \section{Testing}
 \label{sec:library-support}
 \subsection{Unit}
-The \literalcode{Unit} module constructs and runs assertions inside Troupe programs.
+The \literalcode{Unit} module checks results inside a Troupe program. An
+assertion records a condition to check, such as equality with an expected
+value. The function \literalcode{it} collects assertions into a named test
+case, and \literalcode{group} collects cases into a suite. Calling
+\literalcode{run} checks the assertions and prints the results.
 \begin{description}
 \item[\literalcode{group name tests}.]
 Construct a group named \literalcode{name} from a list of test cases or
@@ -29,5 +33,5 @@ passed. A false result does not by itself set the host's exit status.
 \end{description}
 Arguments to an assertion are evaluated before it is constructed. If that
 evaluation fails, \literalcode{Unit} does not catch the failure or turn it into
-a failed assertion. The guide's examples use these assertions inside
-programs run by the repository's existing golden and multinode harnesses.
+a failed assertion. The repository's golden and multinode harnesses run
+test programs; \literalcode{Unit} supplies assertions within such programs.

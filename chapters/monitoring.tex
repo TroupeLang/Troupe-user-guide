@@ -2,8 +2,9 @@
 \label{sec:monitoring}
 Troupe implements dynamic information flow control. 
 %
-Information flow violations result in termination of a process,
-unless the process is sandboxed.
+Information flow violations normally result in termination of the affected
+process. A guard or sandbox can trap violations during its confined
+computation, as described in Section~\ref{sec:guard}.
 
 Every value in Troupe is \emph{deeply labeled} with confidentiality
 and integrity levels. The security level of
@@ -60,13 +61,14 @@ the blocking (termination) label $\bl$. It is always the case that
 $\pc~\sqsubseteq~\bl$. To view the labels there is a
 helper internal function \code{debugpc ()}.
 
-Their roles are as follows:
-\begin{description}
- \item[Program counter $\pc$.] This label records control dependencies,
- including choices that affect side effects and created values.
- \item[Blocking label $\bl$.] This label retains dependencies affecting
- whether execution reaches a later point, including possible blocking and failure.
-\end{description}
+The program counter records the context in which the current expression
+is evaluated. Inside the conditional above, it includes Alice's label
+because Alice's value determines which branch runs. Values created there
+acquire this dependency. The blocking label retains it even after control
+returns from the branch: whether execution reaches the next expression
+may itself depend on the condition. A branch could, for example, wait
+forever in \literalcode{receive []}.
+
 Each call to \code{debugpc} prints out the information about the process identifier,
 the pc label, and the blocking label.
 \paragraph{Implicit flows and type labels}
@@ -85,7 +87,7 @@ The sum depends explicitly on both \literalcode{x} and \literalcode{y}.
 The branch is selected using \literalcode{c}, so the result and its type
 also depend on Charlie. A branch that chooses between a number and a
 string can reveal its condition through the type alone.
-The example uses flow top for its diagnostic output channel;
+The example selects flow top for its \literalcode{printWithLabels} output;
 Section~\ref{sec:diagnostics} explains this choice.
 
 In the arithmetic-and-branch example, the pc label after the conditional
@@ -103,13 +105,18 @@ therefore provides separate operations for changing a value's label and
 for changing the blocking label. Section~\ref{sec:progress} describes the
 latter operations; they leave the labels on the thread's values intact.
 
-\subsection{Diagnostic output}
+\subsection{Label inspection}
 \label{sec:diagnostics}
 The operation \literalcode{print} produces ordinary program output, while
-\literalcode{printWithLabels} includes the labels. The expression
-\literalcode{levelOf v} observes a value's label, and
-the operation \literalcode{debugpc ()} displays the current control state.
-These operations supply no authority for a flow rejected by the monitor.
+\literalcode{printWithLabels} includes the labels. Both are subject to the
+output-channel check described next. The expression \literalcode{levelOf v}
+returns a value representing its label. That result is itself classified,
+since observing a classification can reveal information; printing it is
+subject to the same output check.
+
+The internal helper \literalcode{debugpc ()} displays PC and BL for
+diagnostic inspection. It writes the control state directly to the host
+console, outside the ordinary output-channel check.
 
 \subsection{Output and observable failure}
 A write is checked against the output channel's label, accounting for both
@@ -128,8 +135,9 @@ Examples may select a channel policy in an adjacent
 \literalcode{.trp.options} file, whose settings are applied when the example
 is checked. Section~\ref{sec:runtime-options} gives the option forms.
 
-The arithmetic-and-branch example uses flow top for its diagnostic
-channel. Its inputs introduce Alice's, Bob's, and Charlie's influence, so
+The arithmetic-and-branch example uses flow top for the channel on which
+\literalcode{printWithLabels} writes. Its inputs introduce Alice's, Bob's,
+and Charlie's influence, so
 the resulting output need not satisfy the default channel's strongest
 integrity requirement. Every data label flows to top, allowing the example
 to display that result with its labels. This configuration treats the
@@ -151,18 +159,15 @@ separately in Section~\ref{sec:network}.
 \troupelang\ implements information flow enforcement via inlining.
 
 \subsection{Scope of the security claims}
-The checks in this guide describe the implemented monitor and executable
-examples. The formal development proves a security theorem for its modeled
-machine and includes receive constructions. These results have the
-following limits:
-\begin{itemize}
-\item Regression tests establish observations for the tested programs,
-not security for all programs or hosts.
-\item The formal result does not by itself establish a compiler/runtime
-refinement theorem or a distributed nonmalleability theorem.
-\item A host administrator who can inspect plaintext is outside the
-protection provided by these results.
-\end{itemize}
+The examples illustrate the checks made by the implemented monitor.
+Regression tests can establish the outcomes of those programs, but cannot
+establish security for every program or host. The formal development
+proves a security theorem for its modeled machine and includes receive
+constructions. Connecting that model to the complete compiler and runtime
+requires a refinement result; extending the claim across hosts also
+requires a distributed nonmalleability result. Neither follows from the
+examples. In particular, the monitor does not protect plaintext from a
+host administrator who can inspect it outside the runtime.
 
 The following chapter describes the authority required to change these
 labels, including the distinction between changing a value and changing

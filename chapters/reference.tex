@@ -14,19 +14,18 @@ contains the value, authority, and target label. The entries for
 binding and an expression form, respectively, rather than ordinary
 built-in function calls.
 
-The compiler also recognizes names used by generated code, the receive
-protocol, diagnostics, and implementation tests. Appendix~\ref{sec:builtins-internal}
-documents those interfaces, including their limitations and known defects.
-Their separate placement describes how they are used; it does not introduce
-another runtime restriction on which names a program can call. JavaScript
-helpers used only by generated code are identified through their implementation
-sources in that appendix.
+Operations used to implement receive, inspect the runtime, or exercise
+its internals are collected in Appendix~\ref{sec:builtins-internal}.
+Most of these are callable from Troupe source, although they serve different
+purposes from the application operations here. Their placement in an
+appendix does not restrict their availability. That appendix also identifies
+the source interfaces used by generated JavaScript and describes the
+limitations of the legacy hooks.
 
 \input{chapters/builtins-values.tex}
 \input{chapters/builtins-stateful.tex}
 
 \subsection{Compiler and runtime configuration}
-The compiler and runtime also accept options when they are invoked.
-Part~\ref{part:tools} describes those options, their defaults, and the
-configuration files they use. They configure compilation and the host
-runtime; they are not functions called by a Troupe program.
+Part~\ref{part:tools} describes the command-line options and configuration
+files used to compile and run a program. These settings determine the
+host environment in which the built-in operations execute.

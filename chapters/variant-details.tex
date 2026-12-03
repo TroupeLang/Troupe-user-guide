@@ -84,7 +84,7 @@ Before computing a hash, the compiler converts the declaration group to a
 normalized form. This removes differences in layout, comments, constructor
 order, group-member order, parameter names, and record-field order. The
 form retains declaration and constructor names, parameter positions,
-payload structure, record-field names, and tuple-component order.
+the types of constructor arguments, record-field names, and tuple-component order.
 Redundant parentheses are ignored; parentheses that change the nesting of
 a tuple are retained. The final tag combines the hash of this form with
 the declaration and constructor names.
@@ -105,18 +105,22 @@ hashes and normalized forms of the groups declared in a file without
 generating program code.
 
 \subsubsection{Representation and printing}
-The following example illustrates the tuple representation described
-in Section~\ref{sec:syntactic-variants}. The complete program binds
-\literalcode{v} to \literalcode{green 3} and constructs a tuple
-\literalcode{t} with the same tag string and argument. It then saves and
-restores both values. The excerpt shows these calls and two of the
-comparisons; it omits the declarations and the construction of the tuple.
-\guideexample[linerange={16-19,21-21,28-28}]{tests/rt/pos/synvar/transparency.trp}{The restored values compare equal across representations (excerpt).}
-The complete program prints \literalcode{true} for both comparisons
-\literalcode{v = t} and \literalcode{t = v}, and for the type test
-\literalcode{isTuple v}. Its tuple and constructor patterns both extract
-\literalcode{3} across the two representations. The saved and restored
-values also compare equal.
+Section~\ref{sec:syntactic-variants} explained that a constructed value is
+represented by a tuple. For example, the value \literalcode{green 3}
+contains a tag string identifying \literalcode{green}, followed by the
+number 3. A program can extract this tag and construct the same pair
+without calling \literalcode{green}.
+
+In the following example, \literalcode{v} is \literalcode{green 3}, and
+\literalcode{t} is a pair built with the same tag and argument. The
+program saves both values and restores them as \literalcode{rv} and
+\literalcode{rt}:
+\guideexample[linerange={16-19,21-21,28-28}]{tests/rt/pos/synvar/transparency.trp}{Saving and restoring preserves equality with the tuple (excerpt).}
+Both comparisons return \literalcode{true}. The equality of the original
+values is preserved by saving and restoring them. Tuple and constructor
+patterns also work with either value: a pair pattern can select the
+argument of \literalcode{v}, and the pattern \literalcode{green n} can
+match \literalcode{t} and bind \literalcode{n} to 3.
 
 Although \literalcode{v} and \literalcode{t} compare equal, they print
 differently. The constructed value \literalcode{v} prints as
@@ -130,10 +134,10 @@ two equal tuples can produce different strings when passed to
 Equality is itself a monitored computation. Its Boolean result joins the
 current PC, the two operand labels, and the labels of nested components
 actually visited during comparison. The tag is compared before the
-payload; an earlier mismatch can avoid visiting later components. The
+argument; an earlier mismatch can avoid visiting later components. The
 Boolean's type label records PC, since its type is always Boolean.
 These dependencies protect information learned from the comparison;
-wrapping a secret or untrusted payload in a syntactic variant does not
+wrapping a secret or untrusted value in a syntactic variant does not
 make the resulting decision public or trusted.
 
 \subsubsection{Library versions}

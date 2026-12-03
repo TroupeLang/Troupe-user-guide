@@ -13,11 +13,11 @@ At the very core of \troupelang\ is a dynamically typed functional programming l
 \item [Tuple] Tuple aggregate, e.g., \textcode{("hello", (), true, 42)}.
 \item [List] List aggregate, with empty list denoted as \textcode{[]}.
 \item [Record] Named fields, e.g., \literalcode{{x = 10, y = 20}}.
-\item [Scope capability] A capability used to manage a receive region (Section~\ref{sec:mailboxes}).
 \item [Function] Function type. Function values are created either using \textcode{fn x => e} syntax or using the let-fun declarations (cf. Sec~\ref{sec:letfun}).
 \item [Process Id] Process identifier (cf. Section~\ref{sec:concurrency}).
 \item [Label] Security label (cf. Section~\ref{sec:dc}).
-\item [Authority] Declassification capability (cf. Section~\ref{sec:downgrading}).
+\item [Authority] Downgrading capability (cf. Section~\ref{sec:downgrading}).
+\item [Scope capability] A capability used to manage a receive region (Section~\ref{sec:mailboxes}).
 \end{description}
 Note that strings are also used for referring to node identities.
 
@@ -98,8 +98,11 @@ original \literalcode{x} and \literalcode{y} fields and a new field
 \literalcode{z = 10}:
 \guideexample{tests/rt/pos/core/record-with02.trp}{Record extension adds a field to a new record.}
 Several fields may be supplied, separated by commas. If a field is
-supplied more than once, the last supplied value is used. To compute a field name at runtime, use the function
-\literalcode{recordExtend}, introduced below.
+supplied more than once, the last supplied value is used.
+
+The field names in this notation are written in the program. The builtin
+\literalcode{recordExtend} also supports field names computed at runtime;
+its interface is described in Section~\ref{sec:reference}.
 
 \input{chapters/operators.tex}
 
@@ -113,6 +116,9 @@ are delimited using the \textcode{and} keyword.
 Function application has the form \textcode{e0 e1}. Curried function declarations and partial
 application are supported, e.g.:
 \guideexample{tests/rt/pos/core/inc.trp}{Partial application produces a function that increments its argument.}
+The call \literalcode{add2 1} supplies the first argument and returns a
+function expecting the second. This function is bound to \literalcode{inc},
+so \literalcode{inc 10} evaluates to 11.
 
 For example, a Fibonacci function in \troupelang\ is written exactly as in SML sans type annotations.
 \guideexample{tests/rt/pos/core/fib10.trp}{The Fibonacci function returns 55 for the argument 10.}
@@ -126,19 +132,18 @@ constructs an anonymous function with parameter \literalcode{x} and body
 function is constructed. Those bindings remain available when the function
 is later called.
 
-For example, the function \literalcode{mkFun} below returns an anonymous
-function. The call \literalcode{mkFun 2} binds \literalcode{x} to 2, and
-the returned function retains that binding. Calling \literalcode{f ()}
-therefore returns 2, although the call to \literalcode{mkFun} has finished.
+The following function, \literalcode{mkFun}, returns an anonymous function
+whose body refers to its argument \literalcode{x}:
 \guideexample{tests/rt/pos/core/funs01.trp}{The returned function retains its argument's binding.}
+The call \literalcode{mkFun 2} binds \literalcode{x} to 2. That binding
+remains available to the returned function, so \literalcode{f ()}
+evaluates to 2. The function and the bindings it retains form a
+\emph{closure}.
 
-Built-in functions use the same application syntax. The operation
-\literalcode{recordExtend (record, fieldName, value)} constructs a record
-with a computed string field name, replacing the field if it already
-exists. The operation \literalcode{print value} writes a value to standard
-output. Its information-flow checks are introduced in
-Section~\ref{sec:monitoring}; Section~\ref{sec:advanced} describes the
-I/O operations in detail.
+Built-in functions use the same application syntax. For example,
+\literalcode{print value} writes a value to standard output.
+Section~\ref{sec:advanced-io} describes these operations and their
+information-flow checks.
 
 \subsection{Patterns and case analysis}
 Case expressions have the form
@@ -286,17 +291,13 @@ describes this ordering and the rules for compiling modules separately.
 \subsubsection{Imported constructors}
 Libraries and modules also export the syntactic-variant declarations in
 their headers. Their constructors can then be used in expressions and
-patterns. For example, the import test below uses the example module
-\literalcode{VariantsDemo}, which provides both
-\literalcode{CIRCLE} and \literalcode{VariantsDemo.CIRCLE}.
-The constructor can also be named through its declaration:
-\newline\literalcode{VariantsDemo.shape.CIRCLE}.
-Here, \literalcode{shape} identifies the particular declaration.
+patterns. The example module \literalcode{VariantsDemo} declares
+\literalcode{shape} with constructors \literalcode{CIRCLE} and
+\literalcode{RECT}. Importing it makes the first constructor available as
+both \literalcode{CIRCLE} and \literalcode{VariantsDemo.CIRCLE}.
+The longer name \literalcode{VariantsDemo.shape.CIRCLE} also specifies
+which declaration supplies the constructor.
 \guideexample[linerange={5-5,10-10,13-13}]{tests/rt/pos/synvar/import-bare-and-qualified.trp}{An import provides bare and qualified constructor names (excerpt).}
-The excerpt shows the import and two uses of its constructors. The
-complete program also applies functions to these values and matches them
-against constructor patterns.
-
 An alias also changes constructor qualifiers. With the modifier
 \literalcode{qualified}, constructor names must be qualified. Selection, however, restricts only the exported values;
 it does not filter the syntactic-variant declarations. To use a module's

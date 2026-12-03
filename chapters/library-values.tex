@@ -1,13 +1,18 @@
 \section{Optional values, results, and numbers}
 \label{sec:library-values}
 \subsection{Option}
-The \literalcode{Option} module represents a result that may be absent. Its
-declaration is \literalcode{'a option = NONE | SOME of 'a}: the value
-\literalcode{NONE} represents absence, and \literalcode{SOME v} contains a result
-\literalcode{v}. For example, a lookup can return \literalcode{SOME v} when it
-finds a value \literalcode{v}, or \literalcode{NONE} when no value is present.
-The functions below examine and
-transform such results. They are curried where more than one argument is shown.
+A lookup may find a value or find nothing. The \literalcode{Option} module
+represents these two results with the declaration
+\literalcode{'a option = NONE | SOME of 'a}. A lookup that finds 42 can return
+\literalcode{SOME 42}; one that finds nothing returns \literalcode{NONE}.
+Pattern matching distinguishes the two cases and recovers the value in
+the first case.
+
+The functions below provide common ways of working with an option.
+In particular, \literalcode{map} applies a function to the contained value
+and wraps its result in \literalcode{SOME}. If that function already returns
+an option, use \literalcode{andThen} to return the option directly. Both leave
+\literalcode{NONE} unchanged. Functions with more than one argument are curried.
 \begin{description}
 \item[\literalcode{isSome opt}, \literalcode{isNone opt}.] Return whether
 \literalcode{opt} was constructed with \literalcode{SOME} or \literalcode{NONE}, respectively.
@@ -28,21 +33,18 @@ is the first element of \literalcode{xs}, or \literalcode{NONE} when the list is
 empty. The remaining elements do not appear in the result.
 \end{description}
 
-The functions \literalcode{map} and \literalcode{andThen} differ in what their
-argument function returns. A call to \literalcode{map} wraps the function's
-result in \literalcode{SOME}; a call to \literalcode{andThen} returns the option
-produced by the function itself. Both leave an absent result unchanged.
-For a fallback, \literalcode{getOrElse} takes a value that has already been
-evaluated, whereas \literalcode{orElse} calls its function only when the
-original result is absent.
+The two fallback operations differ in when they evaluate the fallback.
+The argument to \literalcode{getOrElse} has already been evaluated when the
+function is called, even if the option contains a value. In contrast,
+\literalcode{orElse} calls its argument function only on \literalcode{NONE}.
 
 \subsection{Outcome}
-The \literalcode{Outcome} module exports \literalcode{OK v} and \literalcode{ERR diagnostic}, representing
-a successful result or a failure accompanied by a diagnostic. This makes
-it possible to explain why an operation failed, rather than reporting only
-absence. Both constructors produce ordinary values: the caller inspects
-the result by pattern matching, and returning \literalcode{ERR} does not raise
-an exception.
+When a failed operation needs to explain what went wrong, it can return an
+\literalcode{Outcome}. A successful result has the form \literalcode{OK v}; a
+failure has the form \literalcode{ERR diagnostic}. The diagnostic is itself
+a value, such as a string or a record describing the error. As with an
+option, the caller examines the result by pattern matching. Returning
+\literalcode{ERR} does not raise an exception.
 \begin{description}
 \item[\literalcode{isOk result}, \literalcode{isErr result}.] Return whether the
 result was constructed with \literalcode{OK} or \literalcode{ERR}, respectively.
@@ -107,9 +109,10 @@ outcome. A qualified import avoids shadowing the general
 \end{description}
 
 \subsection{BigInt}
-Big integers have arbitrary precision and use literals such as \literalcode{42n}.
-The operations below use a tuple for binary arguments, unlike the curried
-comparators in \literalcode{Number}.
+Big integers support exact integer arithmetic beyond the safe-integer
+range of ordinary numbers. They have arbitrary precision and use literals
+such as \literalcode{42n}. The operations below use a tuple for binary
+arguments, unlike the curried comparators in \literalcode{Number}.
 \begin{description}
 \item[\literalcode{add (a, b)}, \literalcode{sub (a, b)}, \literalcode{mul (a, b)}, \literalcode{neg a}.]
 Return the sum of \literalcode{a} and \literalcode{b}, the result of subtracting

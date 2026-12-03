@@ -39,13 +39,15 @@ a capability holding the appropriate authority. The constant
 whereas flow bottom has strongest integrity.
 
 \subsubsection{\literalcode{invokeAtLevel}}
-The call \literalcode{IfcUtil.invokeAtLevel (f, level)} evaluates \literalcode{f ()}
-with a control dependency on \literalcode{level} and returns its result. It
-introduces this dependency by taking the true branch of a Boolean raised
-to that level, while retaining any higher context already present. The
-blocking label keeps the dependency after the call because the helper
-performs no downgrade on return. Errors and blocking in \literalcode{f} have
-their ordinary behavior.
+The call \literalcode{IfcUtil.invokeAtLevel (f, level)} runs
+\literalcode{f ()} under the supplied control dependency and returns its
+result. For example, using a level with Alice's confidentiality makes
+values created by \literalcode{f} depend on Alice even when their contents
+are constants. The helper implements this by taking the true branch of a
+Boolean raised to \literalcode{level}; any control dependencies already
+present are retained. The blocking label also keeps the dependency after
+the call, because the helper performs no downgrade on return. Errors and
+blocking in \literalcode{f} have their ordinary behavior.
 
 \subsubsection{Deep value downgrades}
 Downgrading a container's outer label leaves the labels of its contents
@@ -86,11 +88,13 @@ In this excerpt, \literalcode{alice} labels the tuple and its elements.
 This label was defined earlier as \literalcode{`<alice;alice>`}. The call
 endorses them to \literalcode{aliceC}, defined as
 \literalcode{`<alice;#root-integrity>`}, while preserving their confidentiality.
-The complete example sets standard I/O to flow top so that it can display
-the resulting labels. It also exercises declassification and combined
-downgrading on scalars and nested containers; the guide's listing target
-checks the complete fixture with that I/O setting.
+The complete program sets standard I/O to flow top so that it can display
+the resulting labels.
 \guideexample[firstline=65,lastline=67,firstnumber=65]{tests/lib/IfcUtil.trp}{The helper endorses a tuple and its elements (excerpt).}
+Both integers and the outer pair receive the integrity change. Endorsing
+only the pair with the core \literalcode{endorse} operation would leave
+Alice's possible influence on the two integers. Here the recursive visits
+endorse those elements as well.
 
 \subsubsection{Combined value and progress downgrades}
 A value downgrade changes the value's label; a progress downgrade changes
@@ -117,6 +121,11 @@ former succeeds. The helpers leave container contents unchanged and use
 the explicit \literalcode{target} argument for progress; they neither capture nor
 restore an earlier blocking label.
 \guideexample{tests/rt/pos/ifc/declenoughauthority.trp}{The helper declassifies the value and lowers blocking dependencies.}
+The input \literalcode{x} is Alice-confidential with strongest integrity.
+The call first declassifies its outer label to bottom, then asks to lower
+BL to that same target. The returned \literalcode{y} is the value produced
+by the first step. Both steps use the supplied authority; the second step
+is not an automatic consequence of making the value public.
 
 \subsubsection{\literalcode{rcva}}
 The call \literalcode{IfcUtil.rcva (lo, hi, auth, handlers)} opens a receive region for the
@@ -133,12 +142,18 @@ in a region whose eventual close is rejected. On success,
 the helper returns the handler result, keeping the region's certification
 Boolean and capability internal to the call.
 
-This excerpt prepares two messages using the earlier \literalcode{aliceC}
-definition. The complete fixture then calls \literalcode{IfcUtil.rcva} from
-flow bottom to \literalcode{aliceC}, with authority attenuated to that label
-and a handler returning its payload. A public point receive takes the
-remaining message, and the fixture prints both results with their labels.
+The next excerpt prepares a mailbox containing messages with two different
+presence labels. The label \literalcode{aliceC}, defined earlier, is
+\literalcode{`<alice;#root-integrity>`}.
 \guideexample[firstline=94,lastline=98,firstnumber=94]{tests/lib/IfcUtil.trp}{The program prepares two messages for an authorized receive (excerpt).}
+The call to \literalcode{invokeAtLevel} sends 42 in an Alice-confidential
+context, so the first message's presence depends on Alice. After
+\literalcode{blockdown}, the send of 99 has bottom presence. The following
+code, omitted from the excerpt, calls \literalcode{IfcUtil.rcva} over the
+interval from bottom to \literalcode{aliceC}, using authority attenuated
+to that label. Both messages are eligible, so the first is selected. After
+the region closes, a bottom point receive obtains the remaining 99. The
+program prints both results with their labels.
 
 \subsection{\literalcode{ThreadUtil}: delayed and repeated callbacks}
 \label{sec:threadutil}
@@ -172,15 +187,19 @@ its own thread, and cancelling the manager leaves already spawned callbacks
 running.
 
 \subsubsection{\literalcode{cancel}}
-The call \literalcode{ThreadUtil.cancel pid} sends the manager its cancellation message and
-returns the result of \literalcode{send}, normally unit. It does not synchronously
-interrupt sleep or wait for an acknowledgment. A sleeping manager checks its
-mailbox only after waking and posting its trigger. A cancellation queued
-before an eligible trigger can be selected first; one arriving after the
-trigger has been selected cannot undo that callback. This behavior relies
-on the mailbox's message order and eligibility rules, not on the textual
-position of the cancellation handler alone. The caller must supply the
-manager identifier returned by \literalcode{spawnTimeout} or \literalcode{spawnInterval}.
+The call \literalcode{ThreadUtil.cancel pid} sends a cancellation message
+to the manager returned by \literalcode{spawnTimeout} or
+\literalcode{spawnInterval}, and returns the result of \literalcode{send},
+normally unit. The manager handles this message through its ordinary
+receive. If it is sleeping, cancellation waits in the mailbox until the
+manager wakes and posts its trigger; it does not interrupt the sleep.
+
+When both messages are eligible, a cancellation queued before the trigger
+is selected first and stops the manager. A cancellation arriving after the
+trigger has been selected cannot undo that callback. Selection depends on
+message order and presence eligibility, not just on the order of the two
+handlers. The cancellation call supplies no acknowledgment that the manager
+has stopped.
 
 \subsection{\literalcode{timeout}: delayed messages and runtime exit}
 \label{sec:timeout-library}

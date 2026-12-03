@@ -4,127 +4,108 @@
 % TroupeError.HandlerError, Scheduler.loop, serialize.mts, TroupeTypes.mts.
 \subsection{Guarded evaluation}
 \label{sec:guard}
-A program may be able to continue with a default value when a computation
-cannot return a result under its information-flow restrictions. For
-example, a caller expecting a public number might use 0 if a function
-returns a secret-labeled value. The operation \literalcode{guard} supports
-this form of restricted evaluation.
-
-A call to \literalcode{guard (function, limit, default)} evaluates
-\literalcode{function ()}. Its label argument, \literalcode{limit}, specifies
-the requested observation limit, and \literalcode{default} supplies the value
-to use when guarded evaluation fails. In the following example the caller
-requests a public result:
+The primitive \literalcode{guard} evaluates a function subject to an
+information-flow bound. If the computation exceeds this bound or encounters
+a runtime error trapped by the guard, the guard returns a default value.
+For example, the following program attempts to obtain a public result from
+function \literalcode{f}:
 \guideexample{tests/rt/pos/ifc/sandbox/guard02.trp}{A guard returns its default when the result exceeds the observation bound.}
-The function can construct and return its secret-labeled number without
-inspecting the number's contents. The guard must therefore check the
-returned value as well as the observations made during evaluation. That
-result check fails here, so the guard returns \literalcode{0} instead of
-the protected value \literalcode{42}.
+The call \literalcode{guard (f, `{}`, 0)} evaluates \literalcode{f ()}
+with bottom as the requested bound and \literalcode{0} as the default.
+Function \literalcode{f} returns \literalcode{42} labeled with
+\literalcode{secret}. This label does not flow to the bound, so the guard
+returns \literalcode{0}.
 
-A guard must also retain information on which its caller already depends.
-The requested limit cannot erase a control or blocking dependency acquired
-before the call. To account for these dependencies, entry joins the
-requested label, the label on that argument, and the function's label
-into the program counter. The resulting blocking label is the guard's
-\emph{effective observation bound}.
+Observe that \literalcode{f} does not inspect the secret value; it simply
+returns it. The guard checks both the information observed during the
+computation and the label of the returned value. During evaluation, the
+blocking label must flow to the guard's bound. On return, the join of the
+result's value label and the blocking label must also flow to that bound.
+If either check fails, the guard returns the default.
 
-During evaluation, the scheduler checks that the blocking label flows to
-this bound. On a normal return, it checks that the join of the result's
-value label and the blocking label also flows to the bound. A violation
-returns the supplied default, as do trapped runtime errors and attempts
-to perform operations prohibited during guarded evaluation.
+The bound must account for information on which the caller already depends.
+On entry, the runtime joins the requested label, the label on that argument,
+and the function's label into the caller's PC. The resulting blocking label
+is the \emph{effective observation bound} used by the guard. Thus, requesting
+bottom does not discard control or blocking dependencies acquired before
+the call.
 
-All three arguments are evaluated before the guard is installed. The
-default is consequently an already evaluated value; returning it does
-not invoke it as a function or evaluate a new fallback expression.
-
-An attempted ordinary output is also rejected during guarded evaluation:
+Guarded evaluation also restricts the operations that the function may
+perform. In particular, it cannot write to standard output:
 \guideexample{tests/rt/pos/ifc/sandbox/guard01.trp}{An attempted print is trapped inside a guard.}
-The ordinary program output \literalcode{Hello} is not performed. The runtime can
-still emit a diagnostic reporting the trapped error. Runtime diagnostics
-are distinct from the program's standard-I/O operations.
+The call to \literalcode{print} fails before writing \literalcode{Hello},
+and the guard returns \literalcode{0}. The runtime may still print a
+diagnostic about the trapped error. Such diagnostics are separate from
+the program's output operations.
 
-When a guard traps, it discards the guarded continuation and restores its
-recorded entry control state before returning the default. This recovery
-applies to the runtime errors trapped by the monitor. Arbitrary host
-exceptions and user-supplied cleanup actions are outside its scope.
-There is no time limit: a computation that diverges without violating the
-bound can continue indefinitely.
+All arguments to \literalcode{guard} are evaluated before guarded evaluation
+begins. In particular, the default is an already evaluated value. Supplying
+a function as the default returns that function; it does not call it.
+When an error is trapped, the runtime abandons the guarded computation,
+restores the caller's recorded control state, and returns the default.
+This handles the runtime errors trapped by the monitor, not arbitrary host
+exceptions, and does not run user-supplied cleanup code.
+
+A guard imposes no time limit. If its function continues computing without
+violating a restriction, the caller can wait indefinitely. The next operation
+allows the caller to regain control after a specified interval.
 
 \subsection{Sandboxing}
 \label{sec:sandbox}
-A guard can run indefinitely if its function neither returns nor violates
-a restriction. A sandbox instead uses a timer to return control to the
-caller. The call \literalcode{sandbox (milliseconds, function)} starts
-\literalcode{function ()} in a confined evaluation state and arranges for
-a host timer to report its status after the given numeric duration.
-
-The status is returned as a pair. Its first component distinguishes
-completion, failure, and suspension; its second contains the corresponding
-result or continuation:
-\begin{description}
-\item[\literalcode{(0, value)}.]
-The computation returned normally; \literalcode{value} is its result.
-\item[\literalcode{(1, ())}.]
-The computation encountered a trapped runtime error, including rejection
-of an operation that requires normal execution state.
-\item[\literalcode{(2, resume)}.]
-The computation was unfinished when the timer was handled. The second
-component is a resumption. Calling \literalcode{resume milliseconds} continues
-the suspended computation for another interval and returns another status
-pair with the same interpretation.
-\end{description}
-The status pair is labeled in the ordinary way. Pattern matching on the
-status and using its payload propagate their dependencies; successful
-completion leaves the result's confidentiality restrictions in place.
+The primitive \literalcode{sandbox} runs a function for an interval and
+reports whether it completed, failed, or was suspended. Its arguments are
+the interval in milliseconds and the function to evaluate. For example:
 \guideexample{tests/rt/pos/ifc/sandbox/s01.trp}{A sandbox returns the value of a completed computation.}
-The function returns \literalcode{42}, so the status pair is
-\literalcode{(0, 42)}. The caller receives the pair when the 1001-millisecond
-timer is handled, rather than as soon as the function returns.
+The function returns \literalcode{42}. When the timer is handled, the call
+to \literalcode{sandbox} returns \literalcode{(0, 42)}. The first component,
+\literalcode{0}, indicates successful completion; the second is the
+function's result. The call waits for the 1001-millisecond timer even
+though the function finishes earlier. A trapped runtime error instead
+produces \literalcode{(1, ())}, also when the timer is handled.
 
-Even if the function finishes early or traps, delivery of the status pair
-waits for the sandbox timer. The interval is not a hard processor-time or
-wall-clock limit: timer callbacks wait for the host event loop, and a
-scheduler batch or native call can delay their execution. There is no
-memory bound supplied by this operation.
-
-To return control to its caller, the sandbox records the caller's
-execution state and runs the function on a separate call stack within
-the same Troupe thread and host process. It later restores the caller's
-control labels, continuation, stack, and result registers. The label of
-the duration participates in the entry control dependency, since choosing
-an interval can itself depend on protected data.
-
-If the function is still running, its saved continuation is returned as a
-resumption. A function waiting in \literalcode{sleep} can be suspended in
-this way; invoking its resumption continues the remaining sleep.
+If the function has not finished, the sandbox suspends it and returns
+\literalcode{(2, resume)}. The value \literalcode{resume} is a function that
+continues the suspended computation for another interval. The following
+example uses this to resume a computation suspended during sleep:
 \guideexample{tests/rt/pos/ifc/sandbox/s06.trp}{A resumption continues a computation suspended during sleep.}
-The function first reports \literalcode{1} through \literalcode{_debug}
-and then requests a 2000-millisecond sleep. The first sandbox interval is
-1000 milliseconds, so the example matches suspension status
-\literalcode{2} and binds the returned continuation to \literalcode{resume}.
-Calling it with 3000 gives the suspended computation another interval in
-which to finish sleeping and report \literalcode{2}. These reports are
-runtime diagnostics; ordinary program output remains restricted inside
-the sandbox.
+Function \literalcode{f} reports \literalcode{1} through \literalcode{_debug}
+and sleeps for 2000 milliseconds before reporting \literalcode{2}.
+The first sandbox interval is 1000 milliseconds. The pattern
+\literalcode{(2, resume)} matches the suspension result and binds the
+resumption to \literalcode{resume}. The call \literalcode{resume 3000}
+gives the computation another interval in which to finish sleeping and
+report \literalcode{2}. A resumption returns the same forms of result as
+\literalcode{sandbox}: completion, failure, or another suspension.
 
-A resumption refers to suspended execution state. It is represented by a
-special runtime closure that cannot be serialized as an ordinary function.
-The restriction also applies when another closure captures it:
+The example uses \literalcode{_debug} because ordinary output is prohibited
+inside a sandbox. Its reports are runtime diagnostics. Ordinary sends,
+receives, and thread creation are also prohibited, as they are inside a
+guard.
+
+Sandboxing does not remove labels from the result. Inspecting the status
+or using the returned value propagates the corresponding dependencies.
+The duration's label also contributes to the control dependency on entry:
+choosing how long to run can itself depend on protected information.
+
+The function runs on a separate call stack within the same Troupe thread
+and host process. When the sandbox returns, the runtime restores the
+caller's execution state. The interval is measured by a host timer, whose
+callback may be delayed by a scheduler batch or native call. It is therefore
+not a strict limit on processor time or elapsed time. The sandbox places
+no bound on memory use.
+
+A resumption refers to the suspended computation's execution state and
+cannot be serialized. This also prevents saving a function that captures
+it. In the following example, the program obtains a resumption
+and constructs a function that refers to it:
 \guideexample[firstline=12,firstnumber=12]{tests/rt/neg/core/serialize05.trp}{The runtime rejects saving a closure that captures a sandbox resumption.}
-The outer closure holds the resumption in its environment, so saving
-that closure would also require saving the suspended state. The runtime
-rejects the save operation. The excerpt omits the introductory comment.
+Saving the outer function would require saving the resumption in its
+environment. The runtime therefore rejects the save operation.
 
-\paragraph{Scope of confinement.}
-The normal-state checks on ordinary sends, receives, spawning, and standard
-I/O reject those operations inside guards and sandboxes. Confinement has
-two limits:
-\begin{itemize}
-\item Each primitive enforces its own check. Trusted native extensions and
-host services must provide the corresponding checks for their effects.
-\item Restoring a thread's evaluator state leaves external resources,
-shared state, and native-service effects unchanged. Transactional rollback
-and host-process isolation are outside the scope of this operation.
-\end{itemize}
+\paragraph{Restrictions on effects.}
+Guards and sandboxes rely on the runtime primitives to check which
+operations are permitted during confined evaluation. Native extensions
+and host services must make the corresponding checks for their effects.
+Restoring a thread's execution state does not undo changes to files,
+shared state, or other external resources. In particular, the persistence
+interface has limitations described in Section~\ref{sec:advanced-persistence}.

@@ -1,13 +1,5 @@
 \section{Runtime primitives}
 \label{sec:advanced}
-A program may need to recover from a restricted computation, wait for a
-worker to finish, or keep a value beyond the current execution. Troupe
-provides runtime primitives for these operations. Their behavior depends
-on the calling thread's labels and, for host effects such as input and
-output, on the policy of the external resource. The following sections
-explain these dependencies together with the calls that perform each
-operation. The standard library builds further operations on these
-primitives.
 \input{chapters/advanced-evaluation.tex}
 \input{chapters/advanced-threads.tex}
 \input{chapters/advanced-io.tex}

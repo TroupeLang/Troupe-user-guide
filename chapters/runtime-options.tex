@@ -211,17 +211,21 @@ diagnostics remain enabled.
 Suppress the console summary of the main thread's result; ordinary program
 output remains enabled.
 \end{description}
-Source excerpts and source positions in an error depend on source metadata
-in the compiled artifact and on the source file still being readable.
-The diagnostic settings leave the information-flow policy unchanged.
+To display a source position and excerpt with an error, the runtime needs
+source metadata in the compiled artifact and access to the source file.
+The compiler option \literalcode{-m} includes this metadata for the main
+program. Diagnostic options
+control host reporting; they do not relax the information-flow checks on
+program operations.
 
 \subsection{Configuration files and precedence}
 \label{sec:runtime-files}
-Some configuration is read from JSON files. A file may be selected
-explicitly by an option, such as \literalcode{--trustmap}, or found at a
-fixed location, such as \literalcode{.labelmodel} in the working directory.
-The search rules differ between files; they are described below together
-with the effect of a missing or invalid file.
+The working directory determines which local configuration files the
+runtime finds. For example, \literalcode{.labelmodel} selects the label
+implementation, and \literalcode{trustmap.json} supplies initial trust
+assignments. Selecting a compiled file in another directory does not move
+this configuration search to that file's directory. Some settings, such
+as the trustmap, can instead be selected by an explicit path.
 
 \paragraph{Label-model selection: \literalcode{.labelmodel}.}
 The Node host reads exactly \literalcode{.labelmodel} in its working directory
@@ -254,8 +258,7 @@ assigns \literalcode{<alice;alice>} to a placeholder peer identifier:
    "level":{"confidentiality":[["alice"]],"integrity":[["alice"]]}}
 ]
 \end{verbatim}
-The example assigns Alice's confidentiality and integrity policy to the
-named peer. Within each component, an inner list denotes a disjunction of its
+Within each label component, an inner list denotes a disjunction of its
 principals, and the outer list conjoins those clauses. For example,
 \literalcode{[["alice", "bob"], ["carol"]]} represents
 $(\mathit{alice}\lor\mathit{bob})\land\mathit{carol}$.
@@ -328,6 +331,5 @@ use \literalcode{TROUPE}. Setting \literalcode{TROUPE} therefore does not overri
 successfully self-located checkout. The root supplies libraries, the runtime
 service, the compiler subprocess used for mobile code, and the fallback
 relay configuration. The environment variable \literalcode{NO_COLOR}, when nonempty, disables color; an
-empty value does not. The ordinary operating-system environment still
-controls Node and filesystem behavior, but the runtime has no general
-mapping from environment variables to all the options above.
+empty value does not. There is no general environment-variable interface
+to the runtime options.

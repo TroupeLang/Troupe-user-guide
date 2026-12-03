@@ -34,41 +34,6 @@ argument; the declaration describes this pair using \literalcode{int * int}.
 A constructor that takes an argument is a function. It can be passed to
 another function, stored in a list, or returned as a result. The application
 \literalcode{CIRCLE 3} uses the same syntax as any other function application.
-The value stored with the constructor is called its \emph{payload}.
-
-The type annotations in these declarations do not introduce static type
-checking. Troupe remains dynamically typed. For example,
-\literalcode{RECT 5} also constructs a value, even though the declaration
-describes a pair. A subsequent pattern \literalcode{RECT (w, h)} will fail
-to match this value because 5 is not a pair. The operations that use a
-constructor's argument determine whether its value is suitable. The name
-\literalcode{int} in a declaration likewise does not introduce a separate
-machine-integer type into the runtime.
-
-The compiler does check the declaration itself: type names must resolve,
-and each type application must have the required number of parameters.
-The declared types also help determine whether constructors declared in
-different files denote the same alternatives. Section~\ref{sec:variant-details}
-explains how declarations determine constructor identity.
-
-\subsubsection{Parameters}
-A declaration can leave the type of a constructor's argument unspecified.
-For example, the following syntactic variant represents either the absence
-of a value or the presence of a value:
-\begin{lstlisting}
-datatype 'a option = NONE | SOME of 'a
-\end{lstlisting}
-The parameter \literalcode{'a} stands for the type of the value carried by
-\literalcode{SOME}. Thus \literalcode{SOME 42} and
-\literalcode{SOME "hello"} use the same constructor, while
-\literalcode{NONE} takes no argument. A parameter name begins with an
-apostrophe. Several parameters are enclosed in parentheses, for example:
-\begin{lstlisting}
-datatype ('a, 'b) pair = PAIR of 'a * 'b
-\end{lstlisting}
-As with the preceding \literalcode{shape} declaration, these annotations
-are part of the declaration; they do not impose a static type check on
-values constructed by the program.
 
 \subsubsection{Pattern matching}
 Patterns can distinguish the alternatives and bind the values they carry.
@@ -91,11 +56,10 @@ the \literalcode{circle} constructor carries a record with a field named
 \literalcode{r}, and \literalcode{rect} carries a record with fields
 \literalcode{w} and \literalcode{h}. The function clauses use record patterns
 to select these fields. The \literalcode{empty} constructor takes an empty
-record, written \literalcode{{}}, as its argument. The excerpt omits the
-other declarations and the calls to \literalcode{area} in the complete program.
-\guideexample[linerange={6-8,14-16}]{tests/rt/pos/synvar/record-payload.trp}{Function clauses match record payloads (excerpt).}
-The fields of these records are ordinary values: they can themselves be
-records, lists, or syntactic variants.
+record, written \literalcode{{}}, as its argument:
+\guideexample[linerange={6-8,14-16}]{tests/rt/pos/synvar/record-payload.trp}{Function clauses match records carried by constructors (excerpt).}
+For example, \literalcode{area (rect {w = 3, h = 4})} selects the second
+clause, binds \literalcode{w} to 3 and \literalcode{h} to 4, and returns 12.
 
 Care is needed with names in patterns. A declared constructor such as
 \literalcode{GREEN} matches that particular alternative. A name with no
@@ -114,22 +78,49 @@ carries. Examining its constructor or matching its contents can reveal
 information about that value. Section~\ref{sec:monitoring} explains how the
 monitor records these observations.
 
+\subsubsection{Parameters and type annotations}
+A declaration can leave the type of a constructor's argument unspecified.
+For example, the following syntactic variant represents either the absence
+of a value or the presence of a value:
+\begin{lstlisting}
+datatype 'a option = NONE | SOME of 'a
+\end{lstlisting}
+The parameter \literalcode{'a} stands for the type of the value carried by
+\literalcode{SOME}. Thus \literalcode{SOME 42} and
+\literalcode{SOME "hello"} use the same constructor, while
+\literalcode{NONE} takes no argument. A parameter name begins with an
+apostrophe. Several parameters are enclosed in parentheses, for example:
+\begin{lstlisting}
+datatype ('a, 'b) pair = PAIR of 'a * 'b
+\end{lstlisting}
+The type annotations in these declarations do not introduce static type
+checking. Troupe remains dynamically typed. For example,
+\literalcode{RECT 5} also constructs a value, even though the declaration
+describes a pair. A subsequent pattern \literalcode{RECT (w, h)} will fail
+to match this value because 5 is not a pair. The operations that use a
+constructor's argument determine whether its value is suitable. The name
+\literalcode{int} in a declaration likewise does not introduce a separate
+machine-integer type into the runtime.
+
+The compiler checks the names and number of parameters in these type
+expressions. It also uses the declarations to determine whether
+constructors from different files denote the same alternatives.
+Section~\ref{sec:variant-details} explains these rules.
+
 \subsubsection{Equality of syntactic variants}
-Two values constructed with \literalcode{CIRCLE} are compared by comparing
-their arguments. For example, \literalcode{CIRCLE 3 = CIRCLE 3} is
-\literalcode{true}, whereas \literalcode{CIRCLE 3 = CIRCLE 4} is
-\literalcode{false}. Values with different constructors compare unequal,
-even when they carry the same argument. The equality check therefore
-needs to establish both which constructor was used and what value it carries.
+The expression \literalcode{CIRCLE 3 = CIRCLE 3} evaluates to
+\literalcode{true}. Changing one argument gives
+\literalcode{CIRCLE 3 = CIRCLE 4}, which evaluates to \literalcode{false}. Values made with different constructors compare
+unequal, even when their arguments are equal.
 
 Troupe implements this comparison using the ordinary equality operation
 on tuples. A constructor without an argument produces an internal
 one-element tuple containing a tag string. A constructor with an argument
 produces a pair containing the tag and the argument. Each tag identifies
-the declaration group, the declaration, and the constructor; the printed
-constructor name alone does not determine it. The tag contains a group
-hash followed by the declaration and constructor names, separated by
-\literalcode{#} characters.
+the declaration group, the declaration, and the constructor. Two
+constructors with the same spelling can therefore have different tags.
+The construction of these tags is described in
+Section~\ref{sec:variant-details}.
 
 Tuple equality first checks the number of components, then compares them
 in order until a difference is found. In a constructed value, the tag is

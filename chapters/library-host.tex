@@ -4,19 +4,21 @@ The modules in this section provide access to files, terminal input, and
 network relay services. Each module declares the native services it uses,
 so importing it also satisfies those requirements for the program.
 
-Operations returning \literalcode{Outcome} report success with \literalcode{OK}
-and service errors with \literalcode{ERR}. These wrappers convert the tagged
-records returned by native primitives to the library constructors. A direct
-call to a native primitive returns the original record instead. In either
-case, authority and information-flow checks remain runtime checks and can
-stop the operation without producing an error outcome.
+The library operations returning \literalcode{Outcome} report success with
+\literalcode{OK} and service errors with \literalcode{ERR}. They convert the
+native service's tagged records to these constructors; a direct call to a
+native primitive still returns a record. This distinction concerns service
+results. A failed authority or information-flow check causes a runtime
+error in either interface, rather than returning an error outcome.
 
 \subsection{SimpleFileIO}
-Each operation takes root authority and resolves paths within the
-configured \literalcode{--io-root}. An error outcome carries \literalcode{{reason, path}},
-where \literalcode{path} is the supplied path. Text operations use UTF-8; byte
-operations use a string with one code unit per byte. Without an explicit
-I/O root, the host creates a temporary directory for the invocation.
+The \literalcode{SimpleFileIO} module reads and writes files beneath the
+directory selected by \literalcode{--io-root}. If no directory is selected,
+the host creates a temporary directory for the invocation. Each operation
+takes root authority. Text operations use UTF-8, while byte operations use
+a string with one code unit per byte. A file error returns an outcome
+containing \literalcode{{reason, path}}, where \literalcode{path} is the path
+supplied by the caller.
 
 The current file service uses a provisional security policy. It requires
 root authority for access and labels host results ROOT. Its writes lack
@@ -66,6 +68,13 @@ Data events carry chunks of bytes. A chunk can contain part of a character
 or several characters, so the application must decode the bytes and
 interpret key sequences as needed.
 
+Subscription determines where events are delivered; receiving them still
+follows the mailbox rules. Event presence and payload carry the channel
+policy, so a point receive can select an event only when its PC agrees
+with that policy. For a ranged receive, first open a region with
+\literalcode{listen}, then use \literalcode{nextEvent} or one of its variants
+within that region. The operations below provide these separate steps.
+
 The operations \literalcode{isTty} and \literalcode{level} accept standard input,
 output, or error; the operation \literalcode{size} accepts standard output
 or error. Raw mode and subscription operations require standard input.
@@ -105,12 +114,10 @@ rebuild the event, and finally call \literalcode{blockdown auth}. Each downgrade
 and the final blocking-label change must pass its own checks. The final
 blocking target is the current PC, not necessarily \literalcode{target}.
 \end{description}
-Event presence and payload carry the channel policy, so an ordinary point
-receive selects them only when its PC agrees with that policy. The ranged
-helpers require the caller to open an appropriate region first. To stop
-delivery and leave the region, the caller must unsubscribe and close the
-region separately; the library supplies no automatic cleanup around the
-loop.
+Leaving the event loop does not stop delivery or close its receive region.
+The caller must unsubscribe and close the region separately. Closing is
+checked in the same way as other receive regions; the library does not
+provide automatic cleanup around the loop.
 
 \subsection{P2PRelayClient}
 The \literalcode{P2PRelayClient} module requests and maintains a node's
@@ -163,17 +170,17 @@ Set the local thread that answers admission questions. A message
 counts, and its Boolean must flow to bottom. With no live recipient, the
 service denies the question.
 \item[\literalcode{setLimits (auth, limits)}.]
-Four fields control the limits.
+Set the relay's limits from the four fields of \literalcode{limits}.
+The field \literalcode{reservationTtl} gives the reservation lifetime in
+milliseconds, and \literalcode{maxReservations} gives the maximum number of
+reservations. For each circuit, \literalcode{defaultDurationLimit} sets the
+duration limit in milliseconds, and \literalcode{defaultDataLimit} sets the
+data limit in bytes.
 
-The field \literalcode{reservationTtl} sets the reservation lifetime, and the
-field \literalcode{maxReservations} sets the count. For circuits, the fields
-\literalcode{defaultDurationLimit} and \literalcode{defaultDataLimit} set the duration and
-data limit, respectively.
-Times are in milliseconds; the data limit is in bytes.
-New reservations use the
-current limits; refreshes retain their original duration and data limits.
-The fields must be safe integer numbers: reservation count may be zero;
-the other limits must be positive. Invalid fields cause runtime errors.
+New reservations use the current limits. Refreshing a reservation retains
+its original duration and data limits. All four fields must be safe integer
+numbers. The reservation count may be zero; the other limits must be
+positive. An invalid field causes a runtime error.
 \item[\literalcode{removeReservation (auth, peer, endCircuits)}.]
 Remove the peer's reservation; optionally end its open circuits. An absent
 reservation is not an error.

@@ -29,9 +29,6 @@ be separated by parentheses. For example, the declarations
 forms. Several names can share a declaration, as in
 \literalcode{infixl 6 <+> <.>}.
 
-Fixity declarations apply throughout their file. They must follow imports
-and native requirements and precede syntactic-variant declarations and the
-main expression; they cannot occur inside a local \literalcode{let}.
 The following example declares three fixities and then defines the
 corresponding functions.
 \guideexample[firstline=3]{tests/rt/pos/operators/operator-basics.trp}{Fixity declarations determine how the operator applications group (excerpt).}
@@ -41,6 +38,9 @@ the additions first. The expression bound to \literalcode{rightAssoc}
 groups as \literalcode{10 >=> (3 >=> 2)}. Since this example defines the
 operator \literalcode{>=>} using subtraction, its result is \literalcode{9}.
 
+Fixity declarations apply throughout their file. They must follow imports
+and native requirements and precede syntactic-variant declarations and the
+main expression; they cannot occur inside a local \literalcode{let}.
 An operator name consists of consecutive symbolic characters, all of
 which belong to the same name until another kind of character or a space
 is reached. Its first character must be one of \literalcode{$}, \texttt{\%}, or \literalcode{& * + - / < = > @ ^ |}; later
@@ -89,7 +89,6 @@ binary operators in the table. The expression
 application as a whole: the expression \literalcode{-f x} means
 \literalcode{-(f x)}. Parentheses can change these groupings explicitly.
 
-The table explains the preceding grouping examples.
 The constructor \literalcode{::} binds more tightly than the operator
 \literalcode{+}, so \literalcode{1 + 2 :: []} groups as
 \literalcode{1 + (2 :: [])} and attempts to add a number and a list.
@@ -131,11 +130,12 @@ under a symbolic name. Partial application supplies the first argument.
 Fixing the second argument instead requires a function such as
 \literalcode{fn x => x - 3}.
 
-The resulting function must follow the calling convention expected by its
-caller. For example, the library function \literalcode{List.foldl} passes
-a pair to its callback. The expression
-\literalcode{List.foldl (fn (x, acc) => ( + ) x acc) 0 xs}
-adapts that pair to the operator's two curried arguments.
+The library function \literalcode{List.foldl} passes a pair to its
+argument function, whereas \literalcode{( + )} expects two curried
+arguments. To use the operator with this fold, we can write
+\literalcode{List.foldl (fn (x, acc) => ( + ) x acc) 0 xs}.
+Here the anonymous function receives the pair and supplies its two
+components to \literalcode{( + )}.
 
 The infix operators \literalcode{andalso} and \literalcode{orelse}
 short-circuit, whereas their parenthesized forms are ordinary curried

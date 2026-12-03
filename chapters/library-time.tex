@@ -6,14 +6,14 @@ represents the readings themselves as instants, measured in milliseconds
 from the Unix epoch. It also converts instants to calendar dates and times
 of day, either in UTC or at a fixed offset from UTC.
 
-These representations use ordinary immutable records with numeric fields.
-For calendar values, the caller must supply integral components. The
-validating constructors check component ranges but do not check integrality.
+Durations, instants, and calendar values are ordinary immutable records.
+The constructors below build these records, and the conversion functions
+translate between them.
 
 \subsection{Duration}
 A duration has the form \literalcode{{tag = "Duration", ms = milliseconds}}.
-Its millisecond count can be negative or fractional; the constructors and
-arithmetic impose neither an integer nor a nonnegative restriction.
+The millisecond count can be negative or fractional; both construction
+and arithmetic allow these values.
 \begin{description}
 \item[\literalcode{fromMillis ms}, \literalcode{fromSeconds s}.]
 Construct a span in the indicated unit; seconds are multiplied by 1000.
@@ -64,16 +64,23 @@ Measure a call to \literalcode{f ()} using the wall clock.
 Return the pair \literalcode{(result, duration)}. Clock adjustments can affect the span;
 this operation does not use \literalcode{getNanoTime}.
 \end{description}
-The following excerpt measures a sleep by reading the wall clock before
-and after it. The complete example imports \literalcode{Time} and
-\literalcode{Duration} and checks duration arithmetic before these lines.
-The guide runs that complete fixture.
+The following excerpt reads the clock before and after a sleep. The call
+to \literalcode{Time.diff} subtracts the first reading from the second,
+producing a duration. The two printed comparisons check that this duration
+is at least 100 milliseconds and that the second reading is later than
+the first. The complete example imports \literalcode{Time} and \literalcode{Duration}
+before these lines.
 \guideexample[firstline=20,lastline=27,firstnumber=20]{tests/lib/Time.trp}{The program measures a sleep using the wall clock (excerpt).}
 
 \subsection{Time: calendar dates}
-A date contains fields \literalcode{year}, \literalcode{month}, and \literalcode{day}, with
-\literalcode{tag = "Date"}. Months are numbered 1--12. Calendar calculations use
-Gregorian leap-year rules.
+A date records a calendar day in the fields \literalcode{year},
+\literalcode{month}, and \literalcode{day}, with \literalcode{tag = "Date"}.
+Months are numbered 1--12, and calendar calculations use Gregorian
+leap-year rules. You can construct a date directly or use a constructor
+that checks whether the day and month fit the calendar. These checks
+assume integral components: the caller must supply integers, since the
+validators check ranges without checking integrality. The same requirement
+applies to the date-and-time constructors below.
 \begin{description}
 \item[\literalcode{isLeapYear y}, \literalcode{daysInMonth y m}.]
 Test the Gregorian leap-year rule or return the number of days in month
@@ -118,9 +125,10 @@ are 1 through 12. The weekday constants are \literalcode{sunday} (0),
 \literalcode{thursday} (4), \literalcode{friday} (5), and \literalcode{saturday} (6).
 
 \subsection{Time: dates with a time of day}
-A \literalcode{DateTime} record has date fields plus \literalcode{hour}, \literalcode{minute},
-\literalcode{second}, and \literalcode{ms}. The date/time-to-instant conversions interpret
-these fields as UTC; the record itself contains no timezone.
+A \literalcode{DateTime} record adds \literalcode{hour}, \literalcode{minute},
+\literalcode{second}, and \literalcode{ms} to the date fields. The record itself
+contains no timezone. Converting it to an instant interprets these fields
+as UTC, and converting an instant back produces UTC calendar components.
 \begin{description}
 \item[\literalcode{dateTimeFromComponents y m d h min s ms}.]
 Construct a record without validation.
@@ -175,11 +183,13 @@ trip for negative years or years exceeding four digits. The module
 \literalcode{Outcome} must be imported to match \literalcode{OK} and \literalcode{ERR}.
 
 \subsection{Time: fixed-offset zones}
-A timezone is \literalcode{{tag = "TimeZone", offsetMinutes, name}}. An offset
-is the number of minutes to add to UTC to obtain local time. It remains
-fixed: these values contain no daylight-saving transitions, location
-database, or historical rules. Thus a value using \literalcode{cet} retains that
-offset instead of switching automatically to \literalcode{cest}.
+To express an instant at a fixed offset from UTC, the library uses a record
+of the form \literalcode{{tag = "TimeZone", offsetMinutes, name}}. The field
+\literalcode{offsetMinutes} gives the number of minutes to add to UTC to
+obtain local time. This offset stays fixed. The record contains no
+daylight-saving transitions, location database, or historical rules;
+in particular, a zone using \literalcode{cet} does not switch automatically
+to \literalcode{cest}.
 \begin{description}
 \item[\literalcode{tzFromOffset minutes}, \literalcode{tzFromOffsetHours hours}.]
 Create a fixed offset. Its derived name has the form \literalcode{"UTC+05:30"}.

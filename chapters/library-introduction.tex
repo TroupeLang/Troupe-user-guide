@@ -1,33 +1,15 @@
 \section{Standard library}
 \label{sec:library}
-The standard library provides modules for common tasks such as processing
-lists, parsing text, and working with files. These modules are written in
-Troupe; some call native services declared with \literalcode{require}. Their
-Troupe code is subject to the same information-flow checks as the program
-that calls it. Importing a module grants no authority. The sections on host
-services describe the policies enforced by their native operations.
+The standard library provides modules for processing collections, parsing
+and formatting text, working with dates, and accessing host services.
+To use a module, import it as described in Section~\ref{sec:imports}.
+The reference below groups the modules by purpose and gives their exported
+values. Most entries omit the module prefix; qualified imports distinguish
+names exported by more than one module.
 
-Modules are imported using the declarations described in
-Section~\ref{sec:imports}. The following reference groups the modules by
-purpose and describes their exported values. Each entry gives the
-arguments an operation expects, the result it returns, and any conditions
-on its use.
-
-The distribution also installs modules used by its own benchmarks and
-regression tests. The \literalcode{Bench}, \literalcode{TestQuestions}, and
-\literalcode{VariantsDemo} modules are described in
-Sections~\ref{sec:internal-bench} and~\ref{sec:internal-library-fixtures}
-of the implementation appendix. For testing application programs,
-Section~\ref{sec:library-support} describes the assertions provided by
-\literalcode{Unit}. Operations
-that inspect a collection's representation are identified separately in
-the corresponding module entry.
-
-Most reference entries omit the module prefix. Qualified imports distinguish names
-exported by more than one module. An application such as
-\literalcode{f x y} supplies two curried arguments; \literalcode{f (x, y)} supplies one
-tuple. These conventions are part of each operation's interface and are
-not interchangeable.
+Pay attention to the argument grouping in each entry. An application such
+as \literalcode{f x y} supplies two curried arguments, whereas
+\literalcode{f (x, y)} supplies one tuple. The libraries use both conventions.
 
 A lookup can report absence by returning \literalcode{NONE}. An operation that
 also explains a failure can return \literalcode{ERR diagnostic}. A program
@@ -36,3 +18,18 @@ matching these constructors must import \literalcode{Option} or
 its dependencies' constructors available. These values represent failures
 handled by the operation; other runtime failures and monitor checks retain
 their ordinary behavior.
+
+The modules are written in Troupe, and their Troupe code is subject to the
+same information-flow checks as the calling program. Importing a module
+grants no authority. Some modules call native services declared with
+\literalcode{require}; the host-service reference describes the policies
+enforced by those operations.
+
+For testing application programs, Section~\ref{sec:library-support}
+describes the assertions provided by \literalcode{Unit}. The distribution
+also installs \literalcode{Bench}, \literalcode{TestQuestions}, and
+\literalcode{VariantsDemo} for its own benchmarks and regression tests.
+Their interfaces appear in Sections~\ref{sec:internal-bench}
+and~\ref{sec:internal-library-fixtures} of the implementation appendix.
+Operations for inspecting a collection's representation remain with that
+collection's reference, separately from its ordinary operations.

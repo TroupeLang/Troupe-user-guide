@@ -1,69 +1,99 @@
-Whole-manuscript prose review, 2 December 2026
+Continuous manuscript revision, 3 December 2026
 
-Sources and scope
+This record supersedes the earlier completion claims in this file. The author
+identified inadequate explanations after that review, including the thread
+monitoring discussion. The earlier claims do not establish that the text had
+received an adequate editorial review.
 
-Read the author's original Troupe manual at commit 49676d2 and the complete
-OCaml introduction in Compilers/tiger/compilers-course-doc, revision
-439903062180b46e3aac2335dd92fc56b2ff44f7. The primer's examples develop across
-paragraphs: declared functions are reused, argument forms are distinguished
-through actual calls, and pattern bindings are explained through their results.
-Its OCaml type rules and presentation settings are not transferred to Troupe.
+Writing sources and scope
 
-The review covers the core language, DC labels and monitoring, downgrading,
-mailboxes, networking, advanced primitives, DLM, standard libraries, detailed
-language mechanisms, compiler/runtime options, and reference appendices.
-The original restoration records remain authoritative about which author
-passages were retained and why obsolete descriptions required correction.
+The writing models were the original Troupe manual at commit 49676d2 and the
+OCaml introduction in Compilers/tiger/compilers-course-doc, together with the
+Technical Writing 2.0 skill. The review concerned the progression of explanations
+and examples, not sentence counts or a list of forbidden words. Original passages
+were distinguished from later additions. Suitable explanations of bindings,
+functions, concurrency, explicit and implicit flows, authority, mailbox presence,
+and networking remain recognizable in the revised text.
 
-Changes
+The core language, security chapters, advanced primitives, declaration details,
+library part, compiler/runtime part, and appendices were read in the review.
+Assigned chapter groups were reread after editing. Integration checked adjacent
+explanations and the distinction between introductory material and reference.
+This describes the work performed; it is not a claim that the text is beyond
+further correction.
 
-Core examples now follow their prerequisites: bindings before aggregate
-examples using let, named functions before the closure example, and concrete
-module use before its export/import distinctions. Records and patterns are
-explained through the values and fields in the examples. Syntactic variants
-proceed through alternatives, constructor arguments, parameters, matching, and
-equality. Their dynamic typing and ordinary tuple representation remain explicit.
+Changes to explanations
 
-Security explanations introduce the concrete policy or observation before the
-formula or mechanism. The text follows the existing fixtures through actual
-label comparisons, downgrades, receive boundaries, guarded evaluation, and
-network checks. Authority, nonmalleability, and prototype limitations remain
-distinct; the revision makes no new theorem or exhaustive-testing claim.
+Basic language and declarations:
+- Partial application and closures now follow the particular bindings in the
+  existing examples. The explanation of records no longer detours into an
+  unfamiliar function call before function application has been introduced.
+- Syntactic variants proceed from construction to matching, then parameters and
+  annotations, then equality. The record example explains the selected clause
+  and returned area. The later representation example connects tuple equality,
+  restoration, matching, and printing. Dynamic typing and forgeability remain
+  explicit; the prose does not imply a static datatype system.
+- Operator declaration restrictions follow the worked grouping example. The
+  fold adapter explains why a pair-taking function is needed. Native requirements
+  are introduced through a qualified call before listing import forms.
+- Module initialization explains why per-thread work belongs in an exported
+  function. Demonstration modules are identified as examples, not applications'
+  standard-library interfaces.
 
-The standard-library chapters explain purpose, argument conventions, results,
-and callback behavior, retaining documented failures and limitations. The
-compiler/runtime chapters explain commands and configuration in their order
-of use. The reference keeps suitable original descriptions and compact entries;
-the new prose supplies their missing connections rather than retitling them
-or turning the reference into a tutorial.
+Security:
+- The DC join explanation follows the sum in the existing example through both
+  confidentiality and integrity. PC and BL are explained through the previous
+  conditional rather than introduced as an isolated inventory.
+- Downgrading follows an actual release into the distinction between value and
+  progress dependencies. Operand-label restrictions begin with a secret-selected
+  target. Type-only operations state their arguments explicitly.
+- The robust-release example needed a factual correction: the value is constructed
+  inside Bob's branch and itself acquires Bob's influence, not just the PC. The
+  explanation now works through its actual source label and failed implication.
+  The transparency example similarly follows the label of the comparison result.
+- Mailbox regions are motivated by how secret-dependent removal changes a later
+  public receive. Incoming network trust and quarantine use the same concrete
+  claim, explaining why confidentiality trust cannot establish its integrity.
+- Ordinary label-printing operations remain channel checked. The internal debugpc
+  helper is distinguished as direct host diagnostic output. Formal results,
+  implementation checks, and DLM prototype limitations remain separate.
 
-Each assigned section was read as continuous prose and reread after editing.
-Parent integration revisited examples, prerequisites, source claims, original
-passages, headings, and the final typesetting. Searches and a successful build
-are not treated as proof that no editorial defect remains.
+Advanced primitives and libraries:
+- The preceding chapter-8 revision is retained. Monitoring develops registration
+  order and error termination from the worker example; runtime shutdown is treated
+  separately. I/O explains the channel label on ordinary input and the effect of
+  explicit classification. Persistence follows the restored record and closure
+  examples into serialization, dependencies, and trust in the store.
+- Option and Outcome develop absence and reported failure before their operation
+  entries. Collections begin with their uses; format conversion explains its
+  resulting values and losses. Terminal subscriptions are distinguished from
+  mailbox reception. Library helpers remain in their separate part.
+- IfcUtil examples explain which nested values are changed, the separate progress
+  step in pdeclassify, and the two messages selected by ranged and point receives.
+  Timer cancellation is explained through the manager's sleep and message order.
 
-Preservation and validation
+Reference:
+- Compact operation entries and tables remain where they serve lookup. Added
+  connecting prose explains result dependencies, receive selection, compiler
+  artifacts, and configuration lookup. Implementation-source pointers belong in
+  the reproducibility appendix rather than interrupting the compiler chapter.
 
-All 65 imported listing directives retain their source selections and captions;
-some moved to follow their prerequisites, so numbering is regenerated. The
-fixture set remains 61 unique sources, matching the prior successful existing
-golden and multinode runs. No new test framework, fixture, golden output,
-runtime change, or compiler change was introduced in this revision.
+Preservation and verification
 
-At final verification, concurrent changes in the implementation checkout were
-detected in rt/src/levels/DLM/model.mts and rt/src/proptests/dlm.test.mts,
-and in their compiled artifacts. The imported fixture sources still match.
-The earlier successful harness results apply to their recorded implementation
-snapshot; they do not establish validation of the newer DLM implementation.
-No runtime tests were repeated during this prose-only review.
+The original presentation files and build configuration are unchanged in this
+pass. External/internal separation remains; DLM is internal only. Imported source
+selections are unchanged; two captions were revised to identify their examples'
+points. Source provenance remains in the appendix. No runtime/compiler changes,
+new fixtures, new harness, or new dependency was introduced.
 
-The additional short datatype declarations are illustrative source fragments,
-not complete programs advertised as having been run by the harness. Their
-syntax and the surrounding behavior were checked against implementation
-documentation and existing examples.
+The existing golden harness was run on five fixtures, with Raw optimization both
+on and off: core/funs01, synvar/record-payload, synvar/transparency,
+nmifc/robust-uncorrupt-label, and nmifc/endorse-joint-integrity-transparency.
+All ten cases passed. These are targeted example checks, not a full runtime or
+multinode regression run and not a proof of nonmalleability. The earlier listing
+runs retain their original scope and implementation-snapshot limitations.
 
-Original prelude.tex and defs.tex, fonts, listing settings, and page geometry
-remain unchanged. The requested ordinary string spaces and appendix source
-index remain in place. Local fitting and page-break corrections adapt the
-new text to that presentation. The build/close-layout files record the final
-typesetting, source/hash checks, and visual inspection for this edition.
+Build, manifest, typography, and rendering results for this revision are recorded
+in build/continuous-review-verification.json. Visual inspection is evidence about
+the rendered edition; it does not establish semantic completeness or perfection
+of the prose.
