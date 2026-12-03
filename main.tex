@@ -2,7 +2,13 @@
 \usepackage[margin=3cm]{geometry}
 \geometry{a4paper}
 
-\input{build/config.tex}
+% The public edition is the default. Make's internal driver defines the marker.
+\newif\ifguideinternal
+\ifdefined\GuideInternalEdition
+  \guideinternaltrue
+\fi
+\providecommand{\GuideBuildDir}{build/external}
+\input{\GuideBuildDir/config.tex}
 \usepackage{times}
 %\usepackage{inconsolata}
 \usepackage{zlmtt}
@@ -46,7 +52,7 @@
 %\author{}
 % \author{\sf Aslan Askarov \\ \small aslan@cs.au.dk}
 
-\date{Manual edition: \guideedition}
+\date{Manual edition: \guideedition\ifguideinternal\\Internal edition\fi}
 
 \begin{document}
 \maketitle

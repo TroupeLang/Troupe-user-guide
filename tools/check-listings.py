@@ -9,7 +9,7 @@ import sys
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--troupe", type=Path, required=True)
-parser.add_argument("--manifest", type=Path, default=Path("build/listings.txt"))
+parser.add_argument("--manifest", type=Path, default=Path("build/external/listings.txt"))
 parser.add_argument("--scope", choices=("all", "local", "network"), default="all")
 args = parser.parse_args()
 root = args.troupe.resolve()
@@ -77,5 +77,5 @@ finally:
     report["status_after"] = git("status", "--short")
     (out / "listing-checks.json").write_text(json.dumps(report, indent=2) + "\n")
 if not report["passed"]:
-    sys.exit("Existing harness checks failed; see build/listing-checks.json and its logs.")
+    sys.exit(f"Existing harness checks failed; see {out / 'listing-checks.json'} and its logs.")
 print(f"Checked {len(local)} local listing files and {len(network)} network groups; scope={args.scope}.")

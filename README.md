@@ -1,6 +1,7 @@
 # Troupe PDF user guide
 
-`main.pdf` is the primary deliverable. The manual uses the original presentation
+`main.pdf` is the external user guide; `main-internal.pdf` is the internal
+guide for project contributors and agents. The manual uses the original presentation
 from commit `49676d2`: Times text, Computer Modern mathematics, unscaled `zlmtt`,
 3 cm A4 margins, the original heading and paragraph settings, and the original
 listing frames, background, and comment styling. `prelude.tex` and `defs.tex`
@@ -9,8 +10,12 @@ are unchanged from that baseline. Alternative styles are retired.
 Content is organized by prerequisites: basic values and expressions, functions
 and patterns, syntactic variants, modules, local concurrency, DC labels,
 monitoring, downgrading, mailboxes, and networking. Detailed language mechanisms
-follow the main progression. Separate parts cover the full standard library and
-compiler/runtime options; reference appendices follow.
+follow the main progression. Separate parts cover application libraries and
+compiler/runtime options; reference appendices follow. The library part includes
+`Unit` for testing application programs. `Bench`, `TestQuestions`, and
+`VariantsDemo` are documented in the implementation appendix: the latter two
+are regression fixtures, not application libraries. Collection entries distinguish
+ordinary operations from representation inspection and validation.
 
 ## Version and edition
 
@@ -52,11 +57,27 @@ The documentation revision does not fix those runtime implementations.
 With LaTeX/latexmk installed and a built sibling Troupe checkout:
 
 ```sh
-/usr/bin/make pdf TROUPE=../Troupe
-/usr/bin/make check TROUPE=../Troupe
+/usr/bin/make external TROUPE=../Troupe  # main.pdf (also: make pdf)
+/usr/bin/make internal TROUPE=../Troupe  # main-internal.pdf
+/usr/bin/make check TROUPE=../Troupe     # external listings
+/usr/bin/make check-internal TROUPE=../Troupe  # includes experimental listings
 ```
 
-The default target runs `check`; `pdf` only typesets. Build Troupe's compiler
+The default target runs `check`; `pdf`, `external`, and `internal` only typeset.
+Each edition has an independent directory under `build/`, including its listing
+manifest, source index, LaTeX auxiliary files, and test reports. Both editions
+can be built with `make -j2 external internal`. `check-local` and `check-network`
+check the external edition; `make check-internal CHECK_SCOPE=local` (or `network`)
+selects the corresponding internal checks.
+
+The LaTeX conditional `\ifguideinternal ... \fi` marks experimental material.
+It is false by default; the internal build driver defines `\GuideInternalEdition`
+to enable it. The internal cover identifies its edition. The DLM chapter and
+DLM-specific references and configuration details are included only internally.
+Keep their source in place, and guard cross-references with the same conditional.
+Both editions retain the implementation and diagnostic appendix.
+
+Build Troupe's compiler
 first if its source changed. The check target refreshes the runtime and library
 builds, then delegates imported local listings to the existing `bin/golden`
 harness and network examples to `scripts/multinode-runner.sh`. No new testing
@@ -80,14 +101,14 @@ Comment Unicode mappings support existing source text.
 Listings retain fixed columns and no wrapping. Choose compact excerpts that fit
 those original settings; do not shrink fonts or restyle the manual to fit code.
 
-LaTeX records selected fixtures in `build/listings.txt`. The small adapter in
+LaTeX records selected fixtures in `build/<edition>/listings.txt`. The small adapter in
 `tools/check-listings.py` selects and invokes existing harness cases; missing
 fixtures, golden references, or discovery matches fail. It does not generate
 expected output. `check-local` and `check-network` select one scope.
 
 ## Validation
 
-The current 61-fixture manifest passed 236 existing local golden cases (59 local
+Before the editions were separated, the 61-fixture manifest passed 236 existing local golden cases (59 local
 files, optimized and unoptimized in both color modes). The basic-echo multinode
 group passed with and without a relay. Reports and logs remain under `build/`.
 The restoration added eight existing fixtures; no fixture or golden reference

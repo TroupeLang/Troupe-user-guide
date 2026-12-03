@@ -1,12 +1,14 @@
 \section{Implementation and diagnostic interfaces}
 \label{sec:builtins-internal}
 The runtime exposes several primitives used by generated code, the receive
-service, and diagnostic programs. This appendix describes their contracts;
-Section~\ref{sec:reference} describes the application interfaces. This organization
+service, and diagnostic programs. This appendix describes their contracts,
+followed by the benchmark library and regression-fixture modules distributed
+with Troupe. Section~\ref{sec:reference} describes the application builtins,
+and Part~\ref{part:library} describes the application libraries. This organization
 describes their roles; it does not establish a separate API stability policy.
 
-Most names in this appendix can be called from Troupe source just like
-other builtins. The exception is \literalcode{$$authorityarg}, which is an
+Most runtime primitives in this appendix can be called from Troupe source
+just like other builtins. The exception is \literalcode{$$authorityarg}, which is an
 internal compiler name. A compiler-recognized name also need not denote a
 working facility: the entries below identify defects in two legacy hooks.
 
@@ -349,3 +351,5 @@ their labels into the lower-level representation is in
 for the generated-code calling conventions. This appendix documents the
 compiler-recognized Troupe bindings and selected compiler support, rather
 than every JavaScript method used by generated code.
+
+\input{chapters/library-internal.tex}

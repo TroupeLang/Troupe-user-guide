@@ -37,9 +37,9 @@
 \newcommand{\pc}{\mathit{pc}}
 \newcommand{\bl}{\mathit{bl}}
 \newwrite\listingsourceindex
-\immediate\openout\listingsourceindex=build/listing-sources.tex
+\immediate\openout\listingsourceindex=listing-sources.tex
 \newwrite\listingmanifest
-\immediate\openout\listingmanifest=build/listings.txt
+\immediate\openout\listingmanifest=listings.txt
 \AtEndDocument{\immediate\closeout\listingmanifest}
 % Keep a compact excerpt, caption, and source together. The outer box
 % fills the line; preserve the original parfill setting inside the listing.
@@ -81,5 +81,5 @@
  \begin{longtable}{l p{.85\linewidth}}
  \toprule Listing & Source file \\\midrule\endhead
  \bottomrule\endlastfoot
- \input{build/listing-sources.tex}
+ \input{\GuideBuildDir/listing-sources.tex}
  \end{longtable}}

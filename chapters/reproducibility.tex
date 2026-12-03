@@ -8,13 +8,24 @@ as well as the guide sources.
 
 The following commands build the PDF and check its examples. They assume
 that a built Troupe checkout is in the sibling directory \literalcode{../Troupe}:
+\ifguideinternal
+\begin{verbatim}
+make internal TROUPE=../Troupe
+make check-internal TROUPE=../Troupe
+\end{verbatim}
+The command \literalcode{make internal} builds the internal edition, including
+experimental material. The command \literalcode{make check-internal} runs its
+imported examples through their existing test harnesses. A plain
+\literalcode{make} builds and checks the external edition instead.
+\else
 \begin{verbatim}
 make pdf TROUPE=../Troupe
 make check TROUPE=../Troupe
 \end{verbatim}
-The command \literalcode{make pdf} builds the document. The command
+The command \literalcode{make pdf} builds the external edition. The command
 \literalcode{make check} additionally runs every imported example through
 its existing test harness. A plain \literalcode{make} includes this check.
+\fi
 Before checking examples, the implementation and its libraries must be
 built from the sources being used for the listings.
 
@@ -38,7 +49,11 @@ Compiling and running that program checks the module through the ordinary
 compiler and test harness.
 
 During typesetting, LaTeX records the imported source paths in
-\literalcode{build/listings.txt}. The checking script validates these
+\ifguideinternal
+\literalcode{build/internal/listings.txt}%
+\else
+\literalcode{build/external/listings.txt}%
+\fi. The checking script validates these
 paths and passes the local test programs to \literalcode{bin/golden}.
 Each program runs with and without Raw optimization, and in both
 output-color modes. The harness applies the test's accompanying options,
@@ -51,9 +66,10 @@ examples. Their
 The harness uses this configuration to create the identities, aliases,
 and trustmaps needed for the example.
 
-The generated \literalcode{build/listing-checks.json} records the commands,
+The generated \literalcode{listing-checks.json} records the commands,
 selected sources, implementation revision, workspace state, and results.
-Logs remain under \literalcode{build/}. The report covers the imported examples;
+The report and its logs are stored alongside the edition's listing manifest.
+The report covers the imported examples;
 the implementation's full CI suite is a separate check. Changes to the
 implementation or a listing require a new run to produce an up-to-date report.
 
@@ -72,8 +88,10 @@ The following files are useful companions to the explanations in this PDF:
  (\literalcode{rt/src/builtins/receive.mts}), and
  \literalcode{trp-rt/service.trp}.
  \item The document \literalcode{Troupe/docs/LABELMODELS.md} describes model
- selection. The DLM research decision record describes the prototype's
- remote boundaries.
+ selection.
+ \ifguideinternal
+ The DLM research decision record describes the prototype's remote boundaries.
+ \fi
  \item The repository \literalcode{troupe-formal-semantics} contains the
  modeled machine, its theorem statement, receive constructions, and
  their stated limits.

@@ -119,14 +119,15 @@ working with the slot range.
 \literalcode{mask sv} & The occupancy bitmap, not the greatest occupied index. \\
 \literalcode{map f sv} & Map over stored values while preserving slot positions. \\
 \literalcode{fold f z sv} & Fold over stored values in slot order, calling \literalcode{f (value, accumulator)}. \\
-\literalcode{valid value} & Check the tuple shape, integer bitmap, list storage, and agreement between bitmap population and stored-value count. \\
 \bottomrule
 \end{longtable}
 The \literalcode{get} operation does not itself test whether a slot is occupied. On an empty
 slot it may select a value belonging to another slot rather than fail.
 The \literalcode{getOrDefault} operation handles an unoccupied slot explicitly.
-The representation check \literalcode{valid} concerns the stored vector; slot
-arguments supplied to later operations must still be in range.
+For representation checks, \literalcode{valid value} tests the tuple shape,
+integer bitmap, list storage, and agreement between the bitmap population
+and stored-value count. It checks the stored vector; slot arguments
+supplied to later operations must still be in range.
 
 \subsection{Ordered maps: \literalcode{Map}}
 The \literalcode{Map} module stores associations between keys and values in
@@ -143,7 +144,7 @@ can make it grow into a chain.
 \literalcode{fromList less pairs} & Build from pairs in list order; later occurrences of a key replace earlier values. \\
 \literalcode{insert m key value} & Add or replace the key's value. \\
 \literalcode{remove m key} & Remove the key if present. \\
-\literalcode{null m}; \literalcode{size m}; \literalcode{depth m} & Emptiness, association count, and representation depth. Empty-tree depth is zero. \\
+\literalcode{null m}; \literalcode{size m} & Emptiness; association count. \\
 \literalcode{findOpt m key} & \literalcode{SOME value}, or \literalcode{NONE} when absent. \\
 \literalcode{find m key} & Value at the key; fails when absent. \\
 \literalcode{findOrDefault m key d} & Value at the key, or \literalcode{d}. \\
@@ -159,6 +160,10 @@ can make it grow into a chain.
 \literalcode{toList m} & Alias for \literalcode{toAscList m}. \\
 \bottomrule
 \end{longtable}
+For diagnostics, \literalcode{depth m} returns the depth of the map's
+underlying tree; an empty tree has depth zero. This measures the
+representation rather than the number of associations.
+
 Although their names share the suffix \literalcode{Opt}, the optional lookup
 and minimum operations use different result forms. The lookup
 \literalcode{findOpt} returns an \literalcode{Option} value. The minimum operations
@@ -173,7 +178,7 @@ the same ordering requirements and unbalanced-tree limitation.
 \literalcode{fromList less xs} & Set of the listed elements; duplicates collapse. \\
 \literalcode{insert s x}; \literalcode{remove s x} & Include or exclude \literalcode{x}. \\
 \literalcode{null s}; \literalcode{mem s x} & Emptiness; membership. \\
-\literalcode{size s}; \literalcode{depth s} & Element count; representation depth. \\
+\literalcode{size s} & Element count. \\
 \literalcode{minOpt s}; \literalcode{min s} & Least element as \literalcode{[x]} or \literalcode{[]}; the second form returns \literalcode{x} and requires a nonempty set. \\
 \literalcode{extractMinOpt s} & \literalcode{([], s)} when empty, or \literalcode{([x], rest)} for the least element. \\
 \literalcode{extractMin s} & \literalcode{(x, rest)}; requires a nonempty set. \\
@@ -184,6 +189,9 @@ the same ordering requirements and unbalanced-tree limitation.
 \literalcode{toList s} & Alias for \literalcode{toAscList s}. \\
 \bottomrule
 \end{longtable}
+
+For diagnostics, \literalcode{depth s} returns the depth of the underlying
+map, with the same meaning as \literalcode{Map.depth}.
 
 \subsection{Hash maps and sets: \literalcode{HashMap}, \literalcode{HashSet}}
 A hash map uses a hash function \literalcode{hash key} to choose where to
@@ -246,6 +254,13 @@ Offsets and lengths must be integers.
 \literalcode{lineAt (r, line)} & Text of the clamped line, excluding its final newline. \\
 \literalcode{offsetToPosition (r, i)} & \literalcode{(line, column)} for the clamped offset. The offset after the final code unit denotes the last line's end. \\
 \literalcode{positionToOffset (r, line, col)} & Offset of the clamped line and column. A column beyond the line stops at that line's end. \\
+\bottomrule
+\end{longtable}
+The module provides the following operations for testing and inspecting
+its representation. The validation operation rescans the leaves; ordinary
+text operations do not require this check.
+\begin{longtable}{P{.43\linewidth}P{.51\linewidth}}
+\toprule Operation & Contract \\\midrule\endhead
 \literalcode{depth r} & Cached tree depth, for diagnostics. \\
 \literalcode{validate r} & \literalcode{""} when the representation invariants hold; otherwise a diagnostic string describing the first detected violation. \\
 \literalcode{leafSize}; \literalcode{depthLimit} & Current construction and depth parameters, exposed for diagnostics. Their values may change. \\

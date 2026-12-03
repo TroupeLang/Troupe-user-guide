@@ -1,0 +1,73 @@
+\subsection{Benchmark measurements: \literalcode{Bench}}
+\label{sec:internal-bench}
+The \literalcode{Bench} module was written for the Savina benchmark programs
+in \literalcode{examples/savina/}. It measures a function at a sequence of input sizes.
+For each size it can repeat the measurement and check the returned result.
+The distributed benchmark examples use this interface to collect their
+timings.
+\begin{description}
+\item[\literalcode{time f}.]
+Evaluate \literalcode{f ()} and return \literalcode{(result, elapsedMilliseconds)}.
+\item[\literalcode{sizesFromArgs args defaults}.]
+Use \literalcode{defaults} when the argument list is empty; otherwise parse each
+argument with \literalcode{stringToInt}.
+\item[\literalcode{collectRows name sizes reps f check}.]
+Warm up once for each size without timing that call. Then time
+\literalcode{reps} calls to \literalcode{f size}.
+Check each timed result with \literalcode{check size result},
+print its measurement, and return rows \literalcode{(size, rep, ms, ok)} in
+execution order. Repetition indices start at zero.
+\item[\literalcode{run name sizes reps f check}.]
+This function performs and reports the same measurements as
+\literalcode{collectRows}, then returns unit.
+\end{description}
+Timing uses a millisecond wall clock and covers the call itself. The result
+check and printed report follow the measured interval, so their execution
+time is excluded from the measurement.
+
+
+\subsection{Regression fixtures}
+\label{sec:internal-library-fixtures}
+The distribution installs two modules for its regression tests.
+Their interfaces are described below for readers maintaining those tests.
+
+\subsubsection{TestQuestions}
+The \literalcode{TestQuestions} module tests interactions in which the host
+delivers a question to a Troupe thread and waits for a Boolean reply.
+The function \literalcode{setProcess} chooses the recipient; subsequent calls
+to \literalcode{ask} schedule questions, and \literalcode{report} retrieves their
+outcomes. The host implements this service specifically for regression
+fixtures.
+\begin{description}
+\item[\literalcode{setProcess (auth, pid)}.]
+Choose the local thread that receives questions; root authority is required.
+\item[\literalcode{ask {name, arg, level, delay}}.]
+Schedule a host question after the delay in milliseconds. The recipient
+receives \literalcode{(name, arg, reply)}. Presence, name, and reply carry the PC
+recorded at registration; the payload joins that PC with \literalcode{level}.
+A reply requires the Boolean, PC, and blocking dependencies to flow to bottom.
+\item[\literalcode{report ()}.]
+Return a list of records. Each identifies a question by \literalcode{name}
+and includes its \literalcode{outcome} and \literalcode{value}. The remaining
+fields describe timing and effects.
+Outcomes are \literalcode{"pending"}, \literalcode{"answered"}, \literalcode{"rejected"}, or
+\literalcode{"noProcess"}; the value is a string \literalcode{"none"}, \literalcode{"true"},
+or \literalcode{"false"}. The field \literalcode{ms} gives the elapsed time since
+the question was issued, up to its resolution or the current report if it
+is still pending. The field \literalcode{timerLate} measures how late the
+timer fired. Both times are in milliseconds. The field \literalcode{lateCalls}
+counts replies attempted after resolution. For a rejected reply, the field
+\literalcode{effect} contains its effect label or a message saying that the
+reply was not Boolean; otherwise it is empty.
+\item[\literalcode{clear ()}.]
+Reset the report records. This does not unregister the recipient or cancel
+already scheduled timers.
+\end{description}
+\subsubsection{VariantsDemo}
+This module is a fixture for syntactic-variant import tests. It declares
+\literalcode{color = RED | GREEN | BLUE}, \literalcode{'a box = BOX of 'a}, and
+\literalcode{shape = CIRCLE of int | RECT of int * int}.
+Its functions are \literalcode{describe color}, returning the lowercase color
+name; \literalcode{unbox (BOX value)}, returning the payload; and
+\literalcode{area shape}, returning \literalcode{3 * r * r} for a circle or
+\literalcode{w * h} for a rectangle.

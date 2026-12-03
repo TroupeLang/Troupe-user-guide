@@ -9,9 +9,19 @@ services describe the policies enforced by their native operations.
 
 Modules are imported using the declarations described in
 Section~\ref{sec:imports}. The following reference groups the modules by
-purpose and describes all their exported values. Each entry gives the
+purpose and describes their exported values. Each entry gives the
 arguments an operation expects, the result it returns, and any conditions
 on its use.
+
+The distribution also installs modules used by its own benchmarks and
+regression tests. The \literalcode{Bench}, \literalcode{TestQuestions}, and
+\literalcode{VariantsDemo} modules are described in
+Sections~\ref{sec:internal-bench} and~\ref{sec:internal-library-fixtures}
+of the implementation appendix. For testing application programs,
+Section~\ref{sec:library-support} describes the assertions provided by
+\literalcode{Unit}. Operations
+that inspect a collection's representation are identified separately in
+the corresponding module entry.
 
 Most reference entries omit the module prefix. Qualified imports distinguish names
 exported by more than one module. An application such as

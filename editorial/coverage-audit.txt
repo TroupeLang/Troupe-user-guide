@@ -198,3 +198,9 @@ not claimed equivalent to receive-region certification under nonmalleability.
 The final beta-reference build/verification records belong to this edition.
 Earlier restoration and close-layout records remain historical evidence for
 the corresponding PDFs. All imported listing selections are retained.
+
+2026-12-03: Library reference scope
+Moved Bench and the TestQuestions/VariantsDemo regression fixtures to the implementation appendix; retained Unit for application tests. Distinguished collection representation diagnostics within their module entries. Preserved all listing directives and typography settings. PDF rebuilt and visually reviewed; see build/library-scope-verification.json. No runtime tests rerun for this documentation-only change.
+
+2026-12-03: External and internal editions
+Added make external/internal and the ifguideinternal LaTeX conditional. External (main.pdf) omits DLM material; internal (main-internal.pdf) retains the unchanged DLM source. Edition-specific build directories isolate auxiliary files, listing manifests, source indices, and harness reports. Existing check targets use external listings; check-internal uses internal listings. Both PDFs built concurrently and affected pages visually reviewed; existing golden test discovery checked without rerunning program tests. See build/dual-edition-verification.json.

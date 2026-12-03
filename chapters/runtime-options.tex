@@ -123,8 +123,12 @@ output.
 Label presentation is independent of model selection. For DC, the format
 \literalcode{v1} uses legacy tagset shorthand where available, and \literalcode{v2} uses DC
 notation with null components elided, and \literalcode{v2-full} prints explicit
-components. The DLM model has its own printer; these DC formatting choices do not
-provide alternative DLM representations. Model selection is described below.
+components.
+\ifguideinternal
+The DLM model has its own printer; these DC formatting choices do not
+provide alternative DLM representations.
+\fi
+Model selection is described below.
 
 \subsection{Node identity and network transport}
 A networked runtime needs an identity and a way to reach other nodes.
@@ -227,7 +231,10 @@ file contains a JSON object with one field:
 \begin{verbatim}
 {"model":"dc"}
 \end{verbatim}
-The other current model name is \literalcode{dlm}. Absence selects \literalcode{dc};
+\ifguideinternal
+The other current model name is \literalcode{dlm}, which selects the experimental prototype.
+\fi
+Absence selects \literalcode{dc};
 invalid JSON, an invalid object shape, extra fields, or an unknown model
 name cause startup failure. The selected model is fixed for the host runtime
 and all its Troupe threads. There is no runtime CLI model-selection flag,
@@ -253,10 +260,12 @@ principals, and the outer list conjoins those clauses. For example,
 \literalcode{[["alice", "bob"], ["carol"]]} represents
 $(\mathit{alice}\lor\mathit{bob})\land\mathit{carol}$.
 An empty outer list denotes true; a component containing an empty clause
-denotes false. DLM configurations require the
-DLM JSON encoding; DC JSON objects are not automatically translated by the
-trustmap loader. Use the existing multinode configuration tools for the
-model-specific encoding.
+denotes false.
+\ifguideinternal
+DLM configurations require the DLM JSON encoding; DC JSON objects are not
+automatically translated by the trustmap loader. Use the existing multinode
+configuration tools for the model-specific encoding.
+\fi
 
 Local-node trust is ROOT; an unlisted remote peer receives NULL. Duplicate
 identifiers in a loaded array keep the last entry. The current loader logs
