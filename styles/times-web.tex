@@ -1,0 +1,36 @@
+% Style 2: MIT Press Times + Knuth WEB proportional serif code
+% Classic textbook Times body with Knuth WEB bold keywords & italic serif identifiers
+% in both display listings and inline code.
+
+\newcommand{\GuideLoadFonts}{%
+  \usepackage{newtxtext}%
+  \usepackage{newtxmath}%
+  \usepackage[light,proportional,scaled=0.86]{zlmtt}%
+}
+
+\newcommand{\HeadingCodeRender}[1]{\textrm{#1}}
+\newcommand{\CodeDelimFont}{\rmfamily\mdseries\upshape}
+\newcommand{\CodeParenKern}{\kern0.05em}
+\newcommand{\CodeOpStyle}[1]{{\ttfamily\mdseries\upshape\small #1}}
+\newcommand{\CodeUnderscoreStyle}{{\ttfamily\mdseries\upshape\small\raisebox{0.10ex}{\scalebox{0.56}[0.76]{\char95}}}}
+
+% Inline Troupe lexer styling (matches display listings 1-to-1)
+\newcommand{\InlineKwFont}{\rmfamily\bfseries\upshape}
+\newcommand{\InlineIdFont}{\rmfamily\mdseries\itshape}
+\newcommand{\InlinePlainFont}{\rmfamily\mdseries\upshape}
+\newcommand{\InlineStrFont}{\ttfamily\mdseries\upshape}
+\newcommand{\InlineDelimFont}{\rmfamily\mdseries\upshape}
+\newcommand{\InlineOpFont}[1]{{\ttfamily\mdseries\upshape\scalebox{0.91}[0.90]{#1}}}
+\newcommand{\InlineUnderStyle}{{\ttfamily\mdseries\upshape\raisebox{0.10ex}{\scalebox{0.54}[0.76]{\char95}}}}
+\newcommand{\InlineParenKern}{\kern0.04em}
+
+\newcommand{\GuideApplyListingStyle}{%
+  \lstset{
+    basicstyle=\rmfamily\small,
+    keywordstyle=\bfseries\upshape,
+    identifierstyle=\itshape,
+    commentstyle=\rmfamily\slshape\color{black!55},
+    stringstyle=\InCodeStringtrue\ttfamily\fontsize{11.5}{13}\selectfont,
+    columns=fullflexible
+  }%
+}

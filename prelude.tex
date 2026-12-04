@@ -1,56 +1,506 @@
-% mosttly stylistic stuff goes here 
+% Shared typographic & presentation layer for the Troupe User Guide.
+% Per-style font and code choices live in styles/<GuideStyle>.tex:
+%   - styles/times-lmvtt.tex (default: MIT Press Times + Knuth lmvtt[light])
+%   - styles/times-web.tex   (MIT Press Times + Knuth WEB serif code)
+%   - styles/cm-web.tex      (Knuth Computer Modern + WEB serif code)
 
-\titleformat{\title}
-  {\normalf ont\Large\sffamily\bfseries \titlerule}
-  {\thetitle}
-  {.5em}
-  {\MakeUppercase}
-  [\vspace{.5ex}\titlerule]
+\DeclareMathAlphabet{\mathtt}{T1}{\ttdefault}{l}{n}
+\newcommand{\RawTT}[1]{{\ttfamily #1}}
+\pdfstringdefDisableCommands{\def\code#1{#1}\def\textcode#1{#1}\def\literalcode#1{#1}}
 
+\newif\ifInHeading
+\InHeadingfalse
+\newcommand{\HeadingCodeStyle}{\InHeadingtrue}
+
+% --- Native listings character-table optical balancing (\lst@CCPutMacro) ---
+% Runs purely at glyph output time after lexing so (* ... *), (*), and "..."
+% lex natively while preserving 100% byte-exact ASCII copy-paste from the PDF.
+\newif\ifInCodeString
+\InCodeStringfalse
+\makeatletter
+\newcommand{\CodeParenOpen}{%
+  \ifInCodeString (\else
+    \CodeParenKern{\CodeDelimFont\raisebox{0.07ex}{\scalebox{0.86}[0.76]{(}}}%
+  \fi}
+\newcommand{\CodeParenClose}{%
+  \ifInCodeString )\else
+    {\CodeDelimFont\raisebox{0.07ex}{\scalebox{0.86}[0.76]{)}}}%
+  \fi}
+\newcommand{\CodeBrack}[1]{%
+  \ifInCodeString #1\else
+    {\CodeDelimFont\raisebox{0.06ex}{\scalebox{0.86}[0.78]{#1}}}%
+  \fi}
+\newcommand{\CodeBrace}[1]{%
+  \ifInCodeString {\ttfamily #1}\else
+    {\CodeDelimFont\raisebox{0.06ex}{\scalebox{0.84}[0.78]{#1}}}%
+  \fi}
+\newcommand{\CodeTick}{%
+  \ifInCodeString {\ttfamily\textasciigrave}\else
+    {\ttfamily\mdseries\upshape\raisebox{0.09ex}{\scalebox{0.70}[0.68]{\textasciigrave}}}%
+  \fi}
+\newcommand{\CodeUnderscore}{%
+  \ifInCodeString {\ttfamily\char95}\else
+    {\CodeUnderscoreStyle}%
+  \fi}
+\newcommand{\CodeOpGlyph}[1]{%
+  \ifInCodeString #1\else
+    {\CodeOpStyle{#1}}%
+  \fi}
+
+\lst@CCPutMacro
+  \lst@ProcessOther{"28}{\CodeParenOpen}
+  \lst@ProcessOther{"29}{\CodeParenClose}
+  \lst@ProcessOther{"5B}{\CodeBrack{[}}
+  \lst@ProcessOther{"5D}{\CodeBrack{]}}
+  \lst@ProcessOther{"7B}{\CodeBrace{\{}}
+  \lst@ProcessOther{"7D}{\CodeBrace{\}}}
+  \lst@ProcessOther{"60}{\CodeTick}
+  \lst@ProcessLetter{"5F}{\CodeUnderscore}
+  \lst@ProcessOther{"2A}{\CodeOpGlyph{*}}
+  \lst@ProcessOther{"2B}{\CodeOpGlyph{+}}
+  \lst@ProcessOther{"2D}{\CodeOpGlyph{-}}
+  \lst@ProcessOther{"3C}{\CodeOpGlyph{<}}
+  \lst@ProcessOther{"3D}{\CodeOpGlyph{=}}
+  \lst@ProcessOther{"3E}{\CodeOpGlyph{>}}
+  \lst@ProcessOther{"24}{\CodeOpGlyph{\$}}
+  \lst@ProcessOther{"7C}{\CodeOpGlyph{|}}
+  \lst@ProcessOther{"26}{\CodeOpGlyph{\&}}
+  \lst@ProcessOther{"3A}{\CodeOpGlyph{:}}
+  \lst@ProcessOther{"3B}{\CodeOpGlyph{;}}
+  \@empty\z@\@empty
+% Honor gobble=N in \lstinputlisting (\guideexample excerpts from indented blocks)
+\patchcmd{\lst@InputListing}{\let\lst@gobble\z@}{}{}{}
+\makeatother
+
+% --- Unified inline Troupe lexer (\literalcode, \textcode, \code) ---
+% Matches display listings 1-to-1 while keeping CLI flags, file paths, and
+% shell commands in crisp upright lmvtt.
+\newcommand{\ILParenOpen}{\InlineParenKern{\InlineDelimFont\raisebox{0.07ex}{\scalebox{0.86}[0.76]{(}}}}
+\newcommand{\ILParenClose}{{\InlineDelimFont\raisebox{0.07ex}{\scalebox{0.86}[0.76]{)}}}{}}
+\newcommand{\ILBrack}[1]{{\InlineDelimFont\raisebox{0.06ex}{\scalebox{0.86}[0.78]{#1}}}}
+\newcommand{\ILBrace}[1]{{\InlineDelimFont\raisebox{0.06ex}{\scalebox{0.84}[0.78]{#1}}}}
+\newcommand{\ILTick}{{\ttfamily\mdseries\upshape\raisebox{0.09ex}{\scalebox{0.70}[0.68]{\fontencoding{TS1}\selectfont\char96}}}}
+\newcommand{\ILUnder}{\InlineUnderStyle}
+\newcommand{\ILOp}[1]{{\InlineOpFont{#1}}}
+\newcommand{\ICMI}{-\allowbreak}
+\newcommand{\ICDD}{{-}{-}}
+
+\ExplSyntaxOn
+\cs_generate_variant:Nn \str_replace_all:Nnn { Nxx, Nnx }
+\cs_generate_variant:Nn \str_if_in:NnT { NxT }
+\cs_generate_variant:Nn \str_if_in:NnTF { NxTF }
+\cs_generate_variant:Nn \str_if_in:nnT { nVT }
+\cs_generate_variant:Nn \str_if_eq:nnTF { nxTF, VnTF }
+
+% Exact Troupe keywords from compiler/src/Lexer.x
+\str_const:Nn \c_trp_kw_str
+  { ,let,in,end,val,fun,and,if,then,else,fn,hn,case,of,import,require,native,andalso,orelse,raisedTo,not,pini,region,when,with,qualified,as,datatype,div,mod,andb,orb,xorb,infixl,infixr,infix, }
+
+\str_new:N \l_trp_src_str
+\str_new:N \l_trp_word_str
+\str_new:N \l_trp_tmp_str
+\tl_new:N \l_trp_cli_tl
+\tl_new:N \l_trp_math_tl
+\bool_new:N \l_trp_in_str_bool
+\bool_new:N \l_trp_esc_bool
+\bool_new:N \l_trp_is_cli_bool
+\bool_new:N \l_trp_is_wc_bool
+
+\cs_new_protected:Npn \trp_emit_id:n #1
+  {
+    \group_begin:
+    \InlineIdFont
+    \str_map_inline:nn {#1}
+      {
+        \str_case:nnF {##1}
+          {
+            { _ } { \ILUnder }
+            { ' } { \textquotesingle }
+          }
+          { ##1 }
+      }
+    \group_end:
+  }
+
+\cs_new_protected:Npn \trp_flush_word:
+  {
+    \str_if_empty:NF \l_trp_word_str
+      {
+        \str_if_eq:VnTF \l_trp_word_str { _ }
+          { \ILUnder }
+          {
+            \str_if_in:NxTF \c_trp_kw_str { , \str_use:N \l_trp_word_str , }
+              { { \InlineKwFont \str_use:N \l_trp_word_str } }
+              { \exp_args:NV \trp_emit_id:n \l_trp_word_str }
+          }
+        \str_clear:N \l_trp_word_str
+      }
+  }
+
+\cs_new_protected:Npn \trp_check_cli:N #1
+  {
+    \bool_set_false:N \l_trp_is_cli_bool
+    \str_if_eq:eeT { \str_range:Nnn #1 {1} {2} } { -- }
+      { \bool_set_true:N \l_trp_is_cli_bool }
+    \str_if_eq:eeT { \str_head:N #1 } { - }
+      {
+        \str_set:Nx \l_trp_tmp_str { \str_item:Nn #1 {2} }
+        \str_if_in:nVT { abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ } \l_trp_tmp_str
+          { \bool_set_true:N \l_trp_is_cli_bool }
+      }
+    \str_if_eq:eeT { \str_head:N #1 } { . }
+      {
+        \str_set:Nx \l_trp_tmp_str { \str_item:Nn #1 {2} }
+        \str_if_in:nVT { /abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ } \l_trp_tmp_str
+          { \bool_set_true:N \l_trp_is_cli_bool }
+      }
+    \clist_map_inline:nn
+      {
+        bin/, docs/, rt/, out/, path/, compiler/, tests/, ./,
+        .trp, .js, .mjs, .mts, .hs, .md, .sh, .json, .options, .exports, .txt,
+        'Name'
+      }
+      {
+        \str_if_in:NnT #1 {##1}
+          { \bool_set_true:N \l_trp_is_cli_bool }
+      }
+    \str_if_in:NxT #1 { @\c_left_brace_str\c_right_brace_str }
+      { \bool_set_true:N \l_trp_is_cli_bool }
+    \str_if_eq:eeT { \str_range:Nnn #1 {1} {5} } { make~ }
+      { \bool_set_true:N \l_trp_is_cli_bool }
+    \str_if_eq:eeT { \str_range:Nnn #1 {1} {5} } { node~ }
+      { \bool_set_true:N \l_trp_is_cli_bool }
+  }
+
+\cs_new_protected:Npn \trp_emit_cli:N #1
+  {
+    \group_begin:
+    \tl_set:NV \l_trp_cli_tl #1
+    \tl_replace_all:Nnn \l_trp_cli_tl { -- } { \ICDD }
+    \tl_replace_all:Nnn \l_trp_cli_tl { - } { \ICMI }
+    \tl_replace_all:Nnn \l_trp_cli_tl { / } { /\allowbreak }
+    \tl_replace_all:Nnn \l_trp_cli_tl { . } { .\allowbreak }
+    \tl_replace_all:Nnn \l_trp_cli_tl { ; } { ;\allowbreak }
+    \tl_replace_all:Nnn \l_trp_cli_tl { , } { ,\allowbreak }
+    \tl_replace_all:Nnn \l_trp_cli_tl { ` } { \ILTick }
+    \tl_replace_all:Nnn \l_trp_cli_tl { ' } { \textquotesingle }
+    \tl_replace_all:Nxx \l_trp_cli_tl { \tl_to_str:n { _ } } { \exp_not:N \ILUnder }
+    \RawTT{ \tl_use:N \l_trp_cli_tl }
+    \group_end:
+  }
+
+\cs_new_protected:Npn \trp_lex_src:
+  {
+    \trp_check_cli:N \l_trp_src_str
+    \bool_if:NTF \l_trp_is_cli_bool
+      { \trp_emit_cli:N \l_trp_src_str }
+      {
+        \str_clear:N \l_trp_word_str
+        \bool_set_false:N \l_trp_in_str_bool
+        \bool_set_false:N \l_trp_esc_bool
+        \str_map_inline:Nn \l_trp_src_str
+          {
+            \bool_if:NTF \l_trp_in_str_bool
+              {
+                \str_if_eq:nnTF {##1} { " }
+                  {
+                    { \InlineStrFont \char34 }
+                    \bool_if:NTF \l_trp_esc_bool
+                      { \bool_set_false:N \l_trp_esc_bool }
+                      { \bool_set_false:N \l_trp_in_str_bool }
+                  }
+                  {
+                    \str_if_eq:nxTF {##1} { \c_backslash_str }
+                      {
+                        { \InlineStrFont \char92 }
+                        \bool_set:Nn \l_trp_esc_bool { !\l_trp_esc_bool }
+                      }
+                      {
+                        \bool_set_false:N \l_trp_esc_bool
+                        \str_case:nnF {##1}
+                          {
+                            { ~ } { { \InlineStrFont \c_space_tl } }
+                            { _ } { { \InlineStrFont \char95 } }
+                            { ` } { { \InlineStrFont \textasciigrave } }
+                            { ' } { { \InlineStrFont \textquotesingle } }
+                          }
+                          { { \InlineStrFont ##1 } }
+                      }
+                  }
+              }
+              {
+                \bool_set_false:N \l_trp_is_wc_bool
+                \str_if_in:nnT { abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ } {##1}
+                  { \bool_set_true:N \l_trp_is_wc_bool }
+                \str_if_empty:NF \l_trp_word_str
+                  {
+                    \str_if_in:nnT { 0123456789_' } {##1}
+                      { \bool_set_true:N \l_trp_is_wc_bool }
+                  }
+                \bool_if:NTF \l_trp_is_wc_bool
+                  { \str_put_right:Nn \l_trp_word_str {##1} }
+                  {
+                    \trp_flush_word:
+                    \str_if_eq:nnTF {##1} { " }
+                      {
+                        \bool_set_true:N \l_trp_in_str_bool
+                        \bool_set_false:N \l_trp_esc_bool
+                        { \InlineStrFont \char34 }
+                      }
+                      {
+                        \str_if_eq:nxTF {##1} { \c_left_brace_str }
+                          { \ILBrace{\{} }
+                          {
+                            \str_if_eq:nxTF {##1} { \c_right_brace_str }
+                              { \ILBrace{\}} }
+                              {
+                                \str_if_eq:nxTF {##1} { \c_backslash_str }
+                                  { { \ttfamily\char92 } }
+                                  {
+                                    \str_if_eq:nxTF {##1} { \c_tilde_str }
+                                      { { \ttfamily\char126 } }
+                                      {
+                                        \str_case:nnF {##1}
+                                          {
+                                            { ~ } { \c_space_tl }
+                                            { ( } { \ILParenOpen }
+                                            { ) } { \ILParenClose }
+                                            { [ } { \ILBrack{[} }
+                                            { ] } { \ILBrack{]} }
+                                            { ` } { \ILTick }
+                                            { _ } { \ILUnder }
+                                            { ' } { \textquotesingle }
+                                            { + } { \ILOp{+} }
+                                            { - } { \ILOp{-}\allowbreak }
+                                            { * } { \ILOp{*} }
+                                            { < } { \ILOp{<} }
+                                            { > } { \ILOp{>} }
+                                            { = } { \ILOp{=} }
+                                            { $ } { \ILOp{\$} }
+                                            { | } { \ILOp{|} }
+                                            { & } { \ILOp{\&} }
+                                            { : } { \ILOp{:} }
+                                            { ; } { \ILOp{;}\allowbreak }
+                                            { , } { {\InlinePlainFont ,}\allowbreak }
+                                            { . } { {\InlinePlainFont .}\allowbreak }
+                                            { / } { {\InlinePlainFont /}\allowbreak }
+                                            { ^ } { {\ttfamily\char94} }
+                                          }
+                                          { {\InlinePlainFont ##1} }
+                                      }
+                                  }
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+        \trp_flush_word:
+      }
+  }
+
+\RenewDocumentCommand{\literalcode}{m}
+  {
+    \group_begin:
+    \str_set:Nx \l_trp_src_str { \tl_to_str:n {#1} }
+    \str_replace_all:Nxx \l_trp_src_str { \c_hash_str \c_hash_str } { \c_hash_str }
+    \ifInHeading
+      \HeadingCodeRender{ \str_use:N \l_trp_src_str }
+    \else
+      \trp_lex_src:
+    \fi
+    \group_end:
+  }
+
+\RenewDocumentCommand{\textcode}{m}
+  {
+    \group_begin:
+    \ifInHeading
+      \HeadingCodeRender{#1}
+    \else
+      \tl_if_in:nnTF {#1} { $ }
+        {
+          \tl_set:Nn \l_trp_math_tl {#1}
+          \tl_replace_all:Nnn \l_trp_math_tl { hn } { {\InlineKwFont hn} }
+          \tl_replace_all:Nnn \l_trp_math_tl { when } { {\InlineKwFont when} }
+          \tl_replace_all:Nnn \l_trp_math_tl { fn } { {\InlineKwFont fn} }
+          \tl_replace_all:Nnn \l_trp_math_tl { () } { \ILParenOpen\ILParenClose }
+          \tl_replace_all:Nnn \l_trp_math_tl { => } { \ILOp{=}\ILOp{>} }
+          \tl_use:N \l_trp_math_tl
+        }
+        {
+          \str_set:Nx \l_trp_src_str { \tl_to_str:n {#1} }
+          \str_replace_all:Nxx \l_trp_src_str { \c_hash_str \c_hash_str } { \c_hash_str }
+          \str_replace_all:Nxx \l_trp_src_str { \c_backslash_str \tl_to_str:n { ^ } \c_left_brace_str \c_right_brace_str } { \tl_to_str:n { ^ } }
+          \str_replace_all:Nxx \l_trp_src_str { \c_backslash_str _ } { _ }
+          \str_replace_all:Nxx \l_trp_src_str { \c_backslash_str ~ } { ~ }
+          \trp_lex_src:
+        }
+    \fi
+    \group_end:
+  }
+
+\RenewDocumentCommand{\code}{m}
+  {
+    \ifInHeading
+      \HeadingCodeRender{#1}
+    \else
+      \tl_if_in:nnTF {#1} { \ell }
+        { \ensuremath{#1} }
+        {
+          \ifmmode
+            \mbox{\textcode{#1}}
+          \else
+            \textcode{#1}
+          \fi
+        }
+    \fi
+  }
+\ExplSyntaxOff
+
+% --- Authoritative Troupe language definition for listings ---
+\lstdefinelanguage{Troupe}{
+  morekeywords={let,in,end,val,fun,and,if,then,else,fn,hn,case,of,import,require,native,andalso,orelse,raisedTo,not,pini,region,when,with,qualified,as,datatype,div,mod,andb,orb,xorb,infixl,infixr,infix},
+  sensitive=true,
+  morecomment=[n]{(*}{*)},
+  morecomment=[l]{(*)},
+  morestring=[d]"
+}
+
+% --- Classic MIT Press / SICP Part & Section Headings ---
+\makeatletter
+\def\@part[#1]#2{%
+  \clearpage\thispagestyle{plain}%
+  \ifnum \c@secnumdepth >\m@ne
+    \refstepcounter{part}%
+    \addcontentsline{toc}{part}{\thepart\hspace{1em}#1}%
+  \else
+    \addcontentsline{toc}{part}{#1}%
+  \fi
+  \vspace*{1.4cm}
+  {\parindent \z@ \centering
+   {\normalfont\scshape\normalsize \partname~\thepart}\par
+   \vspace{0.45em}
+   {\normalfont\bfseries\huge #2}\markboth{}{}\par}%
+  \nobreak\vskip 2.4em\@afterheading}
+\def\@spart#1{%
+  \clearpage\thispagestyle{plain}%
+  \vspace*{1.4cm}
+  {\parindent \z@ \centering
+   {\normalfont\bfseries\huge #1}\par}%
+  \nobreak\vskip 2.4em\@afterheading}
+\makeatother
 
 \titleformat{\section}
-  {\normalfont\Large\sffamily\bfseries \titlerule}
+  {\needspace{7\baselineskip}\normalfont\Large\bfseries\HeadingCodeStyle}
   {\thesection}
-  {.5em}
-  {\MakeUppercase}
-  [\vspace{.5ex}\titlerule]
-
-
+  {0.7em}
+  {}
+  [\vspace{0.3em}{\color{black!75}\titlerule[0.5pt]}]
+\titlespacing*{\section}{0pt}{2.0em plus 0.4em minus 0.2em}{0.85em}
 
 \titleformat{\subsection}
-  {\normalfont\normalsize\sffamily\bfseries}
+  {\needspace{5\baselineskip}\normalfont\large\bfseries\HeadingCodeStyle}
   {\thesubsection}
-  {.5em}
-  {\MakeUppercase}
+  {0.6em}
+  {}
+\titlespacing*{\subsection}{0pt}{1.4em plus 0.3em minus 0.1em}{0.45em}
 
+\titleformat{\subsubsection}
+  {\needspace{4\baselineskip}\normalfont\normalsize\bfseries\itshape\HeadingCodeStyle}
+  {\upshape\thesubsubsection}
+  {0.55em}
+  {}
+\titlespacing*{\subsubsection}{0pt}{1.05em plus 0.2em minus 0.1em}{0.3em}
 
+\titleformat{\paragraph}[runin]
+  {\normalfont\normalsize\bfseries}
+  {}
+  {0pt}
+  {}
+\titlespacing*{\paragraph}{0pt}{0.7em}{0.6em}
 
-\newcommand\basicCodeStyle{\ttfamily\small}
-\newcommand\keywordCodeStyle{\bfseries}
+% --- Classic MIT Press ruled running head ---
+\renewcommand{\sectionmark}[1]{\markright{\thesection\ \ #1}}
+\renewcommand{\subsectionmark}[1]{}
 
+\fancypagestyle{mitpress}{%
+  \fancyhf{}%
+  \fancyhead[L]{\footnotesize\scshape Troupe 2 (Beta) User Guide}%
+  \fancyhead[R]{\footnotesize\itshape\nouppercase{\rightmark}}%
+  \fancyfoot[C]{\footnotesize\thepage}%
+  \renewcommand{\headrulewidth}{0.4pt}%
+  \renewcommand{\headrule}{{\color{black!35}\hrule height \headrulewidth width \headwidth\vskip-\headrulewidth}}%
+  \renewcommand{\footrulewidth}{0pt}%
+}
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyfoot[C]{\footnotesize\thepage}%
+  \renewcommand{\headrulewidth}{0pt}%
+}
+\pagestyle{mitpress}
+
+% --- Classic textbook TOC (depth 2) ---
+\setcounter{tocdepth}{2}
+\renewcommand{\cftpartfont}{\bfseries\normalsize}
+\renewcommand{\cftpartpagefont}{\bfseries\normalsize}
+\renewcommand{\cftbeforepartskip}{0.9em}
+\renewcommand{\cftsecfont}{\bfseries\small}
+\renewcommand{\cftsecpagefont}{\bfseries\small}
+\renewcommand{\cftbeforesecskip}{0.28em}
+\renewcommand{\cftsubsecfont}{\normalfont\small}
+\renewcommand{\cftsubsecpagefont}{\normalfont\small}
+\renewcommand{\cftbeforesubsecskip}{0.05em}
+\renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cftsubsecleader}{\cftdotfill{\cftdotsep}}
+
+% --- White-paper textbook code listings (zero background shading) ---
+\captionsetup{font=small,labelfont=bf,textfont=normalfont,skip=5pt}
 \lstset{
-  basicstyle=\basicCodeStyle,
-  keywordstyle=\keywordCodeStyle,
-  numberstyle=\scriptsize\sffamily,
-  commentstyle={\bfseries\textcolor{gray}},
-  tabsize=4,
+  language=Troupe,
+  upquote=true,
+  backgroundcolor=,
+  frame=tb,
+  framerule=0.45pt,
+  rulecolor=\color{black!55},
+  framesep=5pt,
+  xleftmargin=0.8em,
+  aboveskip=0.85em,
+  belowskip=0.6em,
+  belowcaptionskip=0.35em,
   captionpos=b,
-  frame=lines,
-%  numbers=left,
-  language=ML,
-%  xleftmargin=2em,
-%  framexleftmargin=1.5em,
-  backgroundcolor=\color[rgb]{1,0.98,.98},
+  keepspaces=true,
+  showstringspaces=false,
+  tabsize=4,
   breaklines=false,
   breakautoindent=false,
   postbreak=\space,
   breakindent=5pt,
   escapeinside={/*@}{@*/},
-  aboveskip=1em,
-  belowskip=0pt,
-  belowcaptionskip=0pt,
-  morecomment=[l]{//},
-  morecomment=[s]{/*}{*/},
   mathescape=true
 }
+\GuideApplyListingStyle
 
+\BeforeBeginEnvironment{verbatim}{\normalsize}
+\renewcommand{\arraystretch}{1.24}
+\BeforeBeginEnvironment{longtable}{\small}
+\BeforeBeginEnvironment{tabularx}{\small}
+
+\setlist[description]{
+  font=\normalfont\bfseries\small,
+  leftmargin=1.4em,
+  labelsep=0.55em,
+  itemsep=0.3em,
+  parsep=0.1em,
+  topsep=0.35em
+}
+
+\apptocmd{\appendix}{%
+  \titleformat{\subsubsection}
+    {\needspace{5\baselineskip}\normalfont\normalsize\bfseries\HeadingCodeStyle}
+    {\thesubsubsection}
+    {0.6em}
+    {}
+    [\vspace{0.2em}{\color{black!35}\titlerule[0.4pt]}]
+  \titlespacing*{\subsubsection}{0pt}{1.25em plus 0.2em minus 0.1em}{0.35em}
+}{}{}

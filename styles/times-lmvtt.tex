@@ -1,0 +1,37 @@
+% Style 1 (default): MIT Press Times + Knuth light fixed-width typewriter (lmtt)
+% Classic textbook serif body with understated fixed-width Knuthian code everywhere:
+% fixed-width lmtt keeps =, |, ,, ], =>, and block indentation aligned vertically,
+% while columns=fullflexible preserves 100% exact ASCII copy-paste with zero spurious spaces.
+
+\newcommand{\GuideLoadFonts}{%
+  \usepackage{newtxtext}%
+  \usepackage{newtxmath}%
+  \usepackage[light,scaled=0.86]{zlmtt}%
+}
+
+\newcommand{\HeadingCodeRender}[1]{{\normalfont\ttfamily\bfseries #1}}
+\newcommand{\CodeDelimFont}{\ttfamily\mdseries\upshape}
+\newcommand{\CodeParenKern}{}
+\newcommand{\CodeOpStyle}[1]{{\ttfamily\mdseries\upshape\scalebox{0.95}[0.88]{#1}}}
+\newcommand{\CodeUnderscoreStyle}{{\ttfamily\mdseries\upshape\raisebox{0.10ex}{\scalebox{0.82}[0.76]{\char95}}}}
+
+% Inline Troupe lexer styling (matches display listings 1-to-1)
+\newcommand{\InlineKwFont}{\ttfamily\bfseries\upshape}
+\newcommand{\InlineIdFont}{\ttfamily\mdseries\upshape}
+\newcommand{\InlinePlainFont}{\ttfamily\mdseries\upshape}
+\newcommand{\InlineStrFont}{\ttfamily\mdseries\upshape}
+\newcommand{\InlineDelimFont}{\ttfamily\mdseries\upshape}
+\newcommand{\InlineOpFont}[1]{{\ttfamily\mdseries\upshape\scalebox{0.95}[0.88]{#1}}}
+\newcommand{\InlineUnderStyle}{{\ttfamily\mdseries\upshape\raisebox{0.10ex}{\scalebox{0.82}[0.76]{\char95}}}}
+\newcommand{\InlineParenKern}{}
+
+\newcommand{\GuideApplyListingStyle}{%
+  \lstset{
+    basicstyle=\ttfamily,
+    keywordstyle=\bfseries,
+    identifierstyle=,
+    commentstyle=\slshape\color{black!55},
+    stringstyle=\InCodeStringtrue,
+    columns=fullflexible
+  }%
+}

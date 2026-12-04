@@ -89,7 +89,7 @@ Earlier code sends several kinds of messages and binds
 \literalcode{bot} to flow bottom. The variable \literalcode{top} denotes
 ROOT, which has strongest confidentiality and strongest integrity; despite
 its name, this variable does not denote flow top.
-\guideexample[firstline=40,lastline=49,firstnumber=40]{tests/rt/pos/ifc/region_sugar_01.trp}{The recursive receive processes messages within a region (excerpt).}
+\guideexample[firstline=40,lastline=49,firstnumber=40,gobble=4]{tests/rt/pos/ifc/region_sugar_01.trp}{The recursive receive processes messages within a region (excerpt).}
 The function \literalcode{first} receives within the same interval on
 every call. A \literalcode{"RETRY"} message is consumed and causes another
 call; a \literalcode{"DONE"} message supplies the result \literalcode{n}.

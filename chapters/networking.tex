@@ -33,15 +33,15 @@ The calls have the forms \literalcode{register (name, pid, authority)} and
 \literalcode{send} uses the same source interface as a local send.
 
 The server registers its name and waits for an echo request:
-\guideexample[firstline=12,lastline=17,firstnumber=12]{tests/rt/multinode-tests/basic-echo/echo-server.trp}{The server registers its name and matches an echo request (excerpt).}
+\guideexample[firstline=12,lastline=17,firstnumber=12,gobble=12]{tests/rt/multinode-tests/basic-echo/echo-server.trp}{The server registers its name and matches an echo request (excerpt).}
 The handler's body logs the request, then replies to the supplied process
 identifier using the following binding. Other diagnostic output and the
 handler's completion code are omitted here.
-\guideexample[firstline=19,lastline=19,firstnumber=19]{tests/rt/multinode-tests/basic-echo/echo-server.trp}{The selected handler sends the reply (excerpt).}
+\guideexample[firstline=19,lastline=19,firstnumber=19,gobble=24]{tests/rt/multinode-tests/basic-echo/echo-server.trp}{The selected handler sends the reply (excerpt).}
 The client looks up that name, sends its request, and receives the reply.
 The remainder of the client compares \literalcode{response} with
 \literalcode{test_msg} and exits with success or failure accordingly.
-\guideexample[firstline=14,lastline=21,firstnumber=14]{tests/rt/multinode-tests/basic-echo/echo-client.trp}{The client looks up the server and exchanges a message (excerpt).}
+\guideexample[firstline=14,lastline=21,firstnumber=14,gobble=12]{tests/rt/multinode-tests/basic-echo/echo-client.trp}{The client looks up the server and exchanges a message (excerpt).}
 Both programs include finite termination and failure handling. Their
 shared \literalcode{config.json} defines the complete distributed example,
 which is run and checked by the multinode harness.

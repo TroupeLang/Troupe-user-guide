@@ -1,6 +1,9 @@
+\ifdefined\pdfgentounicode
+  \input{glyphtounicode}
+  \pdfgentounicode=1
+\fi
 \documentclass[11pt]{article}
-\usepackage[margin=3cm]{geometry}
-\geometry{a4paper}
+\usepackage[a4paper, left=3.1cm, right=3.1cm, top=2.8cm, bottom=3.1cm, headheight=15pt, headsep=16pt]{geometry}
 
 % The public edition is the default. Make's internal driver defines the marker.
 \newif\ifguideinternal
@@ -9,62 +12,76 @@
 \fi
 \providecommand{\GuideBuildDir}{build/external}
 \input{\GuideBuildDir/config.tex}
-\usepackage{times}
-%\usepackage{inconsolata}
-\usepackage{zlmtt}
+
+% Active visual style (default: times-lmvtt).
+% Available styles in styles/: times-lmvtt | times-web | cm-web
+% Switch here or pass GUIDE_STYLE=<name> to make (e.g. make pdf GUIDE_STYLE=times-web).
+\providecommand{\GuideStyle}{times-lmvtt}
+\input{styles/\GuideStyle.tex}
 
 \usepackage[T1]{fontenc}
+\GuideLoadFonts
+\usepackage{microtype}
+\linespread{1.06}
 
-\usepackage[parfill]{parskip}    % Activate to begin paragraphs with an empty line rather than an indent
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.45\baselineskip}
+
 \usepackage{graphicx}
-\usepackage{amssymb}
-
-
-\usepackage{hyperref}
 \usepackage{url}
 \usepackage{listings}
-\usepackage{hyperref}
-
-
-\usepackage{color}
 \usepackage{xcolor}
 \usepackage{titlesec}
-
-
 \usepackage{tabularx}
-
-% \usepackage{coffee4}
-
 \usepackage{subcaption}
 % Support for new mathematical explanations and multipage reference tables.
 \usepackage{longtable,booktabs}
+\usepackage{etoolbox}
+\usepackage{needspace}
+\usepackage{upquote}
+\usepackage{fancyhdr}
+\usepackage[titles]{tocloft}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
 
-\input{prelude.tex}
+\let\tag\relax
 \input{defs.tex}
 \input{manual-support.tex}
-
+\input{prelude.tex}
 
 \newcommand{\guideversion}{2 (Beta)}
 \newcommand{\guideedition}{December 3, 2026}
 
-\title{\sf \troupelang\ \guideversion\ programming language user guide\footnote{Please send your comments and requests for clarifications to \url{aslan@cs.au.dk}}}
-
-%\author{}
-% \author{\sf Aslan Askarov \\ \small aslan@cs.au.dk}
-
-\date{Manual edition: \guideedition\ifguideinternal\\Internal edition\fi}
-
 \begin{document}
-\maketitle
-\thispagestyle{empty}
+
+% Pure typographic title page (exact original text, zero decorative bars)
+\begin{titlepage}
+  \thispagestyle{empty}
+  \vspace*{4.0cm}
+  {\centering
+    {\Huge\bfseries \troupelang\ \guideversion\par}
+    \vspace{0.75cm}
+    {\Large\scshape Programming language user guide\par}
+    \vspace{2.2cm}
+    {\normalsize Manual edition: \guideedition\par}
+    \ifguideinternal
+      \vspace{0.3cm}
+      {\normalsize\itshape Internal edition\par}
+    \fi
+  }
+  \vfill
+  {\centering
+    {\footnotesize Please send your comments and requests for clarifications to \url{aslan@cs.au.dk}\par}
+  }
+\end{titlepage}
+
+\pagestyle{plain}
+\pagenumbering{roman}
+{\HeadingCodeStyle\tableofcontents}
 \clearpage
-\tableofcontents
-\clearpage
+\pagenumbering{arabic}
+\pagestyle{mitpress}
 
 \input{body.tex}
 
 \end{document}
-
-% Local Variables:
-% TeX-engine: xetex
-% End:

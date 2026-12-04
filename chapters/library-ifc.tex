@@ -90,7 +90,7 @@ endorses them to \literalcode{aliceC}, defined as
 \literalcode{`<alice;#root-integrity>`}, while preserving their confidentiality.
 The complete program sets standard I/O to flow top so that it can display
 the resulting labels.
-\guideexample[firstline=65,lastline=67,firstnumber=65]{tests/lib/IfcUtil.trp}{The helper endorses a tuple and its elements (excerpt).}
+\guideexample[firstline=65,lastline=67,firstnumber=65,gobble=4]{tests/lib/IfcUtil.trp}{The helper endorses a tuple and its elements (excerpt).}
 Both integers and the outer pair receive the integrity change. Endorsing
 only the pair with the core \literalcode{endorse} operation would leave
 Alice's possible influence on the two integers. Here the recursive visits
@@ -145,7 +145,7 @@ Boolean and capability internal to the call.
 The next excerpt prepares a mailbox containing messages with two different
 presence labels. The label \literalcode{aliceC}, defined earlier, is
 \literalcode{`<alice;#root-integrity>`}.
-\guideexample[firstline=94,lastline=98,firstnumber=94]{tests/lib/IfcUtil.trp}{The program prepares two messages for an authorized receive (excerpt).}
+\guideexample[firstline=94,lastline=98,firstnumber=94,gobble=4]{tests/lib/IfcUtil.trp}{The program prepares two messages for an authorized receive (excerpt).}
 The call to \literalcode{invokeAtLevel} sends 42 in an Alice-confidential
 context, so the first message's presence depends on Alice. After
 \literalcode{blockdown}, the send of 99 has bottom presence. The following
