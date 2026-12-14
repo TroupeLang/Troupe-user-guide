@@ -16,7 +16,7 @@ root = args.troupe.resolve()
 paths = sorted(set(args.manifest.read_text().splitlines()))
 if not paths:
     sys.exit("No imported listings: build the PDF before checking it.")
-local, network = [], set()
+local, network, https = [], set(), []
 for name in paths:
     path = (root / name).resolve()
     if not path.is_relative_to(root) or not path.is_file() or path.suffix != ".trp":
@@ -28,6 +28,10 @@ for name in paths:
             if not path.with_suffix(suffix).is_file():
                 sys.exit(f"Missing existing golden reference: {path.with_suffix(suffix)}")
         local.append(name)
+    elif Path(name).parent == Path("tests/rt/https-endpoint/scenarios"):
+        if not path.with_suffix(".expected").is_file():
+            sys.exit(f"Missing HTTPS reference: {path.with_suffix('.expected')}")
+        https.append(path.stem)
     elif name.startswith("tests/rt/multinode-tests/"):
         group = Path(*Path(name).parts[:4]) / "config.json"
         if not (root / group).is_file():
@@ -57,6 +61,8 @@ def run(command, log_name):
 
 try:
     if local and args.scope in ("all", "local"):
+        # Like Troupe's test/local target, provide the directory used by save and restore.
+        (root / "out").mkdir(exist_ok=True)
         pattern = " || ".join("$NF == " + json.dumps(name) for name in local)
         for color in ([], ["--no-color"]):
             command = [str(root / "bin/golden"), *color, "--pattern", pattern]
@@ -66,8 +72,17 @@ try:
                     raise RuntimeError(f"Expected optimized and unoptimized golden cases for {name}")
             run(command, "golden-nocolor.log" if color else "golden-color.log")
     if args.scope in ("all", "network"):
+        if https:
+            run(["node", "tests/rt/https-endpoint/test-https-endpoint.mjs", *https], "https.log")
         for index, config in enumerate(sorted(network)):
-            run([str(root / "scripts/multinode-runner.sh"), config], f"network-{index}.log")
+            scenarios = Path(config).parents[1] / "scenarios.test.mjs"
+            if (root / scenarios).is_file():
+                if Path(config).parent.name != "basic-echo":
+                    raise RuntimeError(f"No Node test selected for {config}")
+                command = ["node", "--test", "--test-name-pattern=basic-echo", str(scenarios)]
+            else:
+                command = [str(root / "scripts/multinode-runner.sh"), config]
+            run(command, f"network-{index}.log")
     changed = [name for name, digest in report["listings"].items()
                if hashlib.sha256((root / name).read_bytes()).hexdigest() != digest]
     if changed:
@@ -78,4 +93,4 @@ finally:
     (out / "listing-checks.json").write_text(json.dumps(report, indent=2) + "\n")
 if not report["passed"]:
     sys.exit(f"Existing harness checks failed; see {out / 'listing-checks.json'} and its logs.")
-print(f"Checked {len(local)} local listing files and {len(network)} network groups; scope={args.scope}.")
+print(f"Checked {len(local)} local listing files and {len(network)} network groups, {len(https)} HTTPS scenarios; scope={args.scope}.")

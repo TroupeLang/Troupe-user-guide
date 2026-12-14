@@ -40,8 +40,8 @@ receive-protocol primitives, diagnostics, and implementation/test hooks.
 This grouping describes use, not a new runtime visibility boundary or an API
 stability guarantee.
 
-The inventory in `editorial/builtin-inventory.tsv` accounts for all 107 names
-recognized by `compiler/src/BaseFunctions.hs`: 87 in the application reference
+The inventory in `editorial/builtin-inventory.tsv` accounts for all 109 names
+recognized by `compiler/src/BaseFunctions.hs`: 89 in the application reference
 and 20 in the implementation appendix. It records source locations and manual
 targets. The ordinary `authority` binding and `raisedTo` expression are also
 described, with their distinction from function calls made explicit. Raw
@@ -53,6 +53,11 @@ hooks. Their entries describe the defects rather than promise successful calls.
 The documentation revision does not fix those runtime implementations.
 
 ## Build and check
+
+The standard library chapter on HTTPS imports the loopback scenarios
+from the implementation. Use a built Troupe checkout containing both
+`tests/rt/https-endpoint/` and the existing region examples. The internal
+edition also needs the DLM examples.
 
 With LaTeX/latexmk installed and a built sibling Troupe checkout:
 
@@ -80,7 +85,10 @@ Both editions retain the implementation and diagnostic appendix.
 Build Troupe's compiler
 first if its source changed. The check target refreshes the runtime and library
 builds, then delegates imported local listings to the existing `bin/golden`
-harness and network examples to `scripts/multinode-runner.sh`. No new testing
+harness, distributed examples to the Node multinode tests, and HTTPS
+scenarios to `tests/rt/https-endpoint/test-https-endpoint.mjs`. The latter
+two run under `check-network`. The HTTPS driver starts its own loopback
+server and requires Node and OpenSSL. No new testing
 framework or golden format is introduced.
 
 ## Imported listings
@@ -115,7 +123,7 @@ The restoration added eight existing fixtures; no fixture or golden reference
 was changed during this prose revision.
 
 Listing captions contain no source paths. The reproducibility appendix indexes
-all 65 imported listings, with links back to each listing and module consumer
+the imported listings, with links back to each listing and module consumer
 associations where applicable. These anchors and paths were checked.
 
 The original author's suitable explanations have been restored. The records in

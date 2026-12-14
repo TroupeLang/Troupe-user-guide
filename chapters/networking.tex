@@ -13,13 +13,14 @@ Those are separate local trust assumptions.
 Node identifiers can be used to register and look processes up.
 Consider a simple echo service running on two nodes. The implementation's
 multinode harness generates their identities, aliases, and trustmaps.
-From the Troupe checkout, the example runs with the command:
+From the Troupe checkout, run
 \begin{verbatim}
-scripts/multinode-runner.sh \
-  tests/rt/multinode-tests/basic-echo/config.json
+node --test --test-name-pattern=basic-echo \
+  tests/rt/multinode-tests/scenarios.test.mjs
 \end{verbatim}
-The configuration describes the two nodes, their source files, and their
-trust. Each node's private identity should be generated and retained
+The harness runs the example twice, once over a direct connection and
+once through a relay. The file \literalcode{basic-echo/config.json}
+describes the two nodes, their source files, and their trust. Each node's private identity should be generated and retained
 locally; it should not be copied from another installation or obtained
 from a public identifier-generation service.
 

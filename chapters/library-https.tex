@@ -1,0 +1,332 @@
+\section{HTTPS endpoints}
+\label{sec:library-https}
+
+The \literalcode{Https} library provides functions for sending HTTPS
+requests to a web server. To send a request, we first obtain an
+\emph{endpoint} for the domain of the server.
+
+The following command-line program sends a GET request to
+\literalcode{https://localhost:18443/hello} and prints the status code
+and the body of the reply.
+\guideexample{tests/rt/https-endpoint/scenarios/reply-is-shown-at-the-endpoint-level.trp}{Reading a page and printing the reply at the endpoint's level.}
+
+Running the program with the test server provided with Troupe gives
+the following output.
+\begin{verbatim}
+status 200
+hello
+\end{verbatim}
+The function \literalcode{Https.table} takes a list of pairs and
+returns a policy specifying who may obtain an endpoint. Each pair
+consists of a domain and a label describing the authority required
+of the caller. In our example the list has a single entry. For
+\literalcode{localhost:18443} null authority suffices.
+
+The call \literalcode{Https.start (authority, policy)} starts the
+\emph{endpoint controller}. We bind its process identifier to
+\literalcode{ctl}. The call to \literalcode{Https.request} supplies
+the controller with the domain and the null authority obtained by
+calling \literalcode{attenuate}.
+
+If the controller grants the request, the pattern
+\literalcode{Option.SOME e} binds \literalcode{e} to a record with
+fields \literalcode{endpoint} and \literalcode{level}. We then call
+\literalcode{Https.get (e, "/hello")} to retrieve the page.
+In the case of \literalcode{Option.NONE}, the program prints
+\literalcode{refused} without contacting the server.
+
+\paragraph{The level of an endpoint.}
+Each time the controller creates an endpoint, the runtime generates a
+fresh label for it. In the example above, both \literalcode{reply.status}
+and \literalcode{reply.body} are labeled with \literalcode{e.level}.
+For this reason we set the level of standard I/O to \literalcode{e.level}
+before printing the reply.
+
+\begin{samepage}
+Recall from Section~\ref{sec:advanced-io} that the default standard I/O
+level requires root integrity. If we omit the call to
+\literalcode{setStdioLevel} and print the body of the reply, we get
+the following error.
+\begin{verbatim}
+>> write to stdout above the stdio channel level
+\end{verbatim}
+\end{samepage}
+Note that \literalcode{setStdioLevel} changes the level of standard I/O
+for all processes on the node. It leaves the labels of the reply
+unchanged.
+
+\subsection{The endpoint controller}
+The function \literalcode{Https.start (owner, policy)} spawns a process
+executing \literalcode{Https.controller (owner, policy)} and returns its
+process identifier. We can also run the controller in the current
+process by calling \literalcode{Https.controller (owner, policy)} directly.
+To create endpoints, \literalcode{owner} must act for the program owner.
+In our command-line example this requires root authority. The controller
+retains it even when the policy allows a caller with null authority to
+obtain an endpoint.
+
+A call to \literalcode{Https.request (ctl, d, auth)} causes the controller
+to evaluate \literalcode{policy (d, auth)}. Here
+\literalcode{d} is a domain and \literalcode{auth} is the authority
+presented by the caller. A domain is a lower-case host name optionally
+followed by a colon and a port number. The default port is 443.
+
+In the preceding program, we can replace the binding
+of \literalcode{policy} by the following function declaration.
+\begin{verbatim}
+fun policy (d, auth) =
+    d = domain andalso actsFor (auth, `{#NULL}`)
+\end{verbatim}
+For a request for \literalcode{localhost:18443}, the controller checks whether
+\literalcode{auth} acts for \literalcode{`{#NULL}`}
+(Section~\ref{sec:downgrading}). For any other domain the result
+is \literalcode{false}, even if the caller presents root authority.
+
+More generally, \literalcode{Https.table entries} returns a function which
+looks up the first pair \literalcode{(d, need)} in \literalcode{entries}
+whose domain matches the request. It returns
+\literalcode{actsFor (auth, need)} if it finds such a pair and
+\literalcode{false} otherwise.
+
+Replacing \literalcode{`{#NULL}`} by \literalcode{`{alice}`} in the
+argument of \literalcode{Https.table} causes the controller to refuse the
+request. The caller still presents null authority. In this case the
+main thread prints \literalcode{refused} and terminates. The controller
+continues to wait for requests, since only the \literalcode{Option.SOME}
+branch calls \literalcode{exit}. If we make the same replacement
+in the call to \literalcode{attenuate}, the caller presents
+Alice's authority and the program retrieves the page as before.
+
+\subsection{Sending an HTTPS request}
+The function \literalcode{Https.post (e, path, contentType, body)} sends a
+POST request through the endpoint \literalcode{e}. The following
+example uses the controller of the first program. In the
+\literalcode{Option.SOME} branch we send the string \literalcode{"token"}
+labeled with \literalcode{`{alice}`}.
+\guideexample[firstline=8,lastline=8,firstnumber=8,gobble=5]{tests/rt/https-endpoint/scenarios/secret-does-not-reach-the-sink.trp}{Attempting to send a string labeled for Alice (excerpt).}
+\begin{samepage}
+The controller grants the request for an endpoint. The call to
+\literalcode{Https.post}, however, fails with the following error, where
+\literalcode{<id>} stands for the fresh principal of the endpoint.
+\begin{verbatim}
+>> request to localhost:18443 above the endpoint level
+ | effect level   {alice}
+ | pc level       {}
+ | endpoint level {<id>}
+\end{verbatim}
+\end{samepage}
+Here the PC is at bottom. The level of the body, \literalcode{{alice}},
+does not flow to the level of the endpoint. Consequently, the server
+receives no request.
+
+More generally, sending a request is an output at the level of the
+endpoint. As with standard output, the monitor first raises the PC to
+include the blocking label. The join of the resulting PC and the
+labels of the operands must flow to the level of the endpoint. On
+success the monitor raises the blocking label to include this join.
+
+\paragraph{Request records.}
+Both \literalcode{Https.get} and \literalcode{Https.post} are defined in terms of
+\literalcode{Https.exchange (e, r)}, where \literalcode{r} is a record with
+the following fields.
+\begin{center}
+\begin{tabularx}{\linewidth}{l Y}
+\toprule
+Field & Value \\
+\midrule
+\literalcode{method} & One or more upper-case letters, as in \literalcode{"GET"}. \\
+\literalcode{path} & A string beginning with \literalcode{/} and containing only visible ASCII characters. Spaces are excluded. \\
+\literalcode{headers} & A list of pairs of strings, for example \literalcode{[("X-Probe", "abc")]}. Names consist of HTTP token characters. Values may contain printable ASCII characters and horizontal tabs. \\
+\literalcode{body} & A string sent in full. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+The endpoint determines the host and frames the body. It refuses
+\literalcode{host}, \literalcode{content-length} and
+\literalcode{transfer-encoding} as header names, irrespective of case.
+
+For example, the call \literalcode{Https.get (e, "/hello")} uses
+\literalcode{"GET"} as the method, \literalcode{"/hello"} as the path,
+an empty list of headers and the empty string as the body.
+The third argument of \literalcode{Https.post} supplies the value of the
+\literalcode{content-type} header. On the Node host each request opens a
+new connection and the caller receives redirects as replies.
+The browser host uses Fetch with credentials omitted, applies the
+browser's cross-origin restrictions and treats a redirect as a
+transport failure.
+
+\subsection{Using the reply}
+The functions \literalcode{Https.get}, \literalcode{Https.post} and
+\literalcode{Https.exchange} return a record with fields \literalcode{status},
+\literalcode{headers} and \literalcode{body}. Header names in the reply
+are lower case. The call \literalcode{Https.header (reply, "content-type")}
+returns \literalcode{Option.SOME value} for the first matching header and
+\literalcode{Option.NONE} if there is none.
+
+An HTTP error such as 404 is a reply with that status. A transport
+failure or timeout gives status 0, an empty header list and the reason
+as the body. The default timeout \literalcode{Https.defaultTimeout} is 30000
+milliseconds. The call \literalcode{Https.exchangeWithin (e, r, timeout)}
+specifies a positive whole number of milliseconds for the complete
+response.
+
+\paragraph{Sending the body back.}
+The test server returns the body of a POST request to
+\literalcode{/echo} unchanged. We can thus use the body of the reply
+to our GET request as the argument of a second request.
+\guideexample[firstline=11,lastline=12,firstnumber=11,gobble=15]{tests/rt/https-endpoint/scenarios/reply-goes-back-to-its-domain.trp}{Sending the body of the first reply back through the same endpoint (excerpt).}
+In this example, \literalcode{first.body} is the string
+\literalcode{"hello"} labeled with \literalcode{e.level}. Since both
+calls use the same endpoint, the write succeeds and
+\literalcode{echoed.body} is again \literalcode{"hello"}.
+
+Obtaining another endpoint for the same domain gives us a different
+result. The two levels are incomparable. In particular, if we use the
+second endpoint in the call to \literalcode{Https.post}, the monitor rejects
+the write even though the destination of the request is the same.
+
+\paragraph{Releasing the body.}
+We can also print the body of the reply without changing the level
+of standard I/O. The following variant of the first program uses
+root authority for this purpose.
+\guideexample[firstline=8,lastline=13,firstnumber=8,gobble=5]{tests/rt/https-endpoint/scenarios/reply-is-released-with-root-authority.trp}{Releasing the body and lowering the blocking label with root authority (excerpt).}
+Observe the two downgrades in this example. The first lowers the
+label on the string to bottom. Receiving the reply has also raised
+the blocking label of the calling thread. The second downgrade lowers
+this blocking label to bottom before the call to
+\literalcode{printWithLabels}. The program prints
+\begin{verbatim}
+"hello"@{}%{}
+\end{verbatim}
+
+\subsection{Receiving a response as messages}
+The function \literalcode{Https.exchange} waits for the entire reply. To
+process the individual parts of the reply as they arrive, we use
+\literalcode{Https.sendRequest (e, r, pid)}. The first two arguments are
+the same as for \literalcode{Https.exchange}. The third argument specifies
+the local process to which the runtime sends the reply. Specifying
+a process on another node is an error.
+
+The result of the call is a string identifying the request. For a
+request with identifier \literalcode{id}, the messages have the
+following form.
+\begin{center}
+\begin{tabularx}{\linewidth}{l Y}
+\toprule
+Message & When it arrives \\
+\midrule
+\literalcode{("http", id, "stream_start", (status, headers))} & On receipt of the status and headers. \\
+\literalcode{("http", id, "stream", part)} & For each part of the body. \\
+\literalcode{("http", id, "stream_end", trailers)} & At the end of the response. \\
+\literalcode{("http", id, "error", reason)} & In place of the end on failure or timeout. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The presence and the contents of each message are labeled with
+\literalcode{e.level}. Hence we use \literalcode{rcvp (e.level, handlers)}
+to receive the messages (Section~\ref{sec:mailboxes}). To select the
+parts of the body of a particular reply, we can use the pattern
+\literalcode{("http", i, "stream", part)} with the guard
+\literalcode{when i = id}.
+
+The following example illustrates the use of request identifiers.
+We send two requests and receive both replies in the same process.
+The function \literalcode{req} constructs a GET request for its
+argument. The first handler selects the last message of each
+successful reply. The second consumes the remaining messages.
+\guideexample[firstline=12,lastline=22,firstnumber=12,gobble=15]{tests/rt/https-endpoint/scenarios/responses-arrive-as-they-complete.trp}{Identifying two responses by their request identifiers (excerpt).}
+Note the order in which the requests complete.
+\begin{verbatim}
+complete: /hello
+complete: /slow
+\end{verbatim}
+The server delays the reply to \literalcode{/slow}. The first call
+to \literalcode{name} therefore takes the identifier bound to
+\literalcode{hello} as its argument.
+
+The function \literalcode{wait} assumes that both requests succeed.
+On a timeout or transport failure the runtime sends an
+\literalcode{error} message in place of \literalcode{stream_end}.
+The second handler would consume this message without decrementing
+\literalcode{n}, leaving the process waiting for another
+\literalcode{stream_end}. To account for failures, add a handler
+for \literalcode{error} before the second handler and decrement
+\literalcode{n} in this case as well.
+
+Use \literalcode{Https.sendRequestWithin (e, r, timeout, pid)} to specify
+the timeout in milliseconds. There is no primitive for cancelling a
+request. In particular, terminating the receiving process does
+not cancel the request.
+
+To see why, consider two requests for the same page. For each
+request we start a new process to receive the reply.
+\guideexample[firstline=8,lastline=9,firstnumber=8,gobble=4]{tests/rt/https-endpoint/scenarios/server-does-not-see-that-the-receiver-ended.trp}{The receiving process either terminates or waits for a message (excerpt).}
+The argument of \literalcode{receiver} is a Boolean labeled for Alice.
+\guideexample[firstline=14,lastline=15,firstnumber=14,gobble=15]{tests/rt/https-endpoint/scenarios/server-does-not-see-that-the-receiver-ended.trp}{Sending the same request with two different recipients (excerpt).}
+The first process terminates and the second waits. If the runtime
+closed the connection on finding that the recipient had terminated,
+the server could distinguish the two values of Alice's Boolean.
+The server sends both replies in full. The runtime discards the
+messages addressed to the first process.
+
+\subsection{Reading a stream of text}
+Each \literalcode{stream} message carries a string. The runtime
+decodes the body as UTF-8 and never splits a character across two
+messages. A body in another encoding need not be reproduced faithfully.
+
+A single line, on the other hand, may arrive in several messages.
+For example, the program \literalcode{examples/https/messages-stream.trp}
+reads a sequence of server-sent events from the Claude Messages API.
+Each event ends with a blank line. The program processes the complete
+events in each message and saves the incomplete suffix to prepend to
+the contents of the next message.
+
+The following invocation reads the API key from
+\literalcode{credentials/key} and sends the question given on the
+command line.
+\begin{verbatim}
+./local.sh examples/https/messages-stream.trp \
+    --io-root credentials -- key "What is a mailbox?"
+\end{verbatim}
+The program uses root authority to release the key and the question
+to the level of the endpoint for \literalcode{api.anthropic.com}.
+As in the first example, it sets the level of standard I/O to that
+of the endpoint to print the reply.
+
+Insert \literalcode{--debug} immediately before \literalcode{key} to see
+which events each part contributes. In this mode the program displays
+the complete answer at the end. An optional model name follows the
+question.
+
+\paragraph{Further examples.}
+The first command below fetches a page and prints its status and body
+length. The second starts the Battallion editor with a sample text
+and a local HTTPS server.
+\begin{verbatim}
+./local.sh examples/https/fetch.trp
+./examples/battallion/demo
+\end{verbatim}
+In the editor, type \literalcode{vip} to select the first paragraph
+and press \literalcode{K} to see the question and the passage to be
+sent. Press \literalcode{y} to send them. The server returns a fixed
+answer. The editor uses root authority to release the answer to
+the level of standard I/O, leaving that level unchanged.
+Press Esc to close the panel and type \literalcode{:q} to quit.
+
+\paragraph{Implementation note.}
+The library uses the native module \literalcode{HttpsEndpoint}
+(Section~\ref{sec:native-require}) on both the Node and browser hosts.
+The controller obtains the handle and level of a fresh endpoint by
+calling \literalcode{httpsEndpoint (owner, domain)}.
+The library passes the handle, the tuple
+\literalcode{(method, path, headers, body)}, the timeout and the process
+identifier to \literalcode{httpsSend}. The write check includes the
+labels of the tuples, the handle, every field, the header pairs and
+their components, the timeout and the process identifier.
+
+The command \literalcode{make test/https-endpoint} runs the examples
+using \literalcode{localhost:18443}. The test driver starts the server
+and supplies the test certificate.
+
+\input{chapters/https-authority.tex}

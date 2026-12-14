@@ -1,0 +1,165 @@
+\subsection{Creating an endpoint in the browser}
+\label{sec:https-owner}
+
+Suppose we want to display the weather for a city selected by the
+user. The browser application Coplanner obtains an endpoint for the
+weather service when it starts. Since the main program holds the
+owner's authority, it can make the same native call as the controller.
+Here are the relevant declarations from \literalcode{Coplanner.trp}.
+\begin{verbatim}
+require native qualified HttpsEndpoint
+\end{verbatim}
+\begin{verbatim}
+val (weather, weatherLevel) =
+    HttpsEndpoint.httpsEndpoint (authority, "api.open-meteo.com")
+\end{verbatim}
+The browser host must have enabled the domain. The call returns a
+local handle and a label. At this point we have sent no request.
+To use the handle with \literalcode{Https.exchangeWithin}, we supply
+the record \literalcode{{endpoint=weather, level=weatherLevel}}.
+
+\paragraph{Whose authority is required?}
+Suppose Coplanner is served from \literalcode{https://planner.example}.
+Write $P$ for this origin and $W$ for the fresh principal generated
+by the call. The origin includes the scheme, host and port. Two pages
+at the same origin have the same program owner, even if their paths
+differ. A second call for the same weather service, on the other hand,
+generates a new principal.
+
+The runtime checks that the supplied authority acts for the program
+owner. It forms the endpoint label by disjoining the owner's and the
+fresh principal's formulas in each component and joining the result
+with the initial PC. For Coplanner we obtain
+\[
+  E = \dc{P\lor W}{P\lor W} \sqcup \dc{\mathsf{true}}{P}
+    = \dc{P\lor W}{P\lor W}.
+\]
+The runtime also checks that the supplied authority acts for $E$.
+Both $P$ and $W$ imply $P\lor W$, so either acts for $E$.
+Of these two, only $P$ passes the first check. The call gives us
+no authority for $W$ or for $E$.
+
+Could we recover the owner's authority by combining authorities for
+two endpoint labels? Even if we held both capabilities, coalescing
+them would give us $(P\lor W_1)\land(P\lor W_2)$ in each component.
+This formula can hold when both $W_1$ and $W_2$ hold and $P$ does
+not. Thus the result cannot act for $P$. To obtain complementary
+shares we must call \literalcode{partition} explicitly
+(Section~\ref{sec:authority-shares}).
+
+On the command line the owner is root. Each of its formulas is
+$\mathsf{false}$ and the initial PC is bottom. The same calculation
+therefore gives $\dc{W}{W}$, the fresh label we saw in the first
+example.
+
+\subsection{Sending the location and displaying the forecast}
+\label{sec:coplanner-weather}
+
+Coplanner sets the level of its document to $D=\dc{P}{P}$. Can we
+use the user's selection at $D$ in a request to $E$? The answer is
+no. For confidentiality we would need $P\lor W\Rightarrow P$.
+In the reverse direction it is integrity that prevents us from
+displaying the reply directly. We would again need
+$P\lor W\Rightarrow P$.
+
+The following declaration gives us a useful intermediate label.
+\begin{verbatim}
+val forecastLevel = WebBrowser.ownedLevel weatherLevel
+\end{verbatim}
+In this case \literalcode{forecastLevel} is $F=\dc{P\lor W}{P}$.
+It has the confidentiality of the endpoint and the integrity of the
+document. Thus $F\flowsto E$ and $F\flowsto D$. We can use a value
+at $F$ both in a request and on the page. How do we obtain such a
+value in each case?
+
+\paragraph{Sending the coordinates.}
+The calendar process forwards the selected city to the process
+running \literalcode{weatherLoop}. The function \literalcode{nextCity}
+looks up the city in a local table and asks, for example,
+``Send Aarhus coordinates to Open-Meteo?'' Each question has a fresh
+ticket. The handler requires the matching ticket and a DOM event
+with \literalcode{isDomTrusted} set. The Send and Cancel buttons
+supply different answers. Cancelling returns to the city selector.
+
+On approval, \literalcode{nextCity} returns the city and the string
+of coordinates from the table. The following lines occur after the
+return from the branch on the answer.
+\begin{verbatim}
+val (city,point) = nextCity (id,previous,summary)
+val approved = IfcUtil.pdeclassify (point,authority,forecastLevel)
+val _ = send (worker,(weatherTag,approved))
+\end{verbatim}
+The click determines whether the program reaches the call to
+\literalcode{pdeclassify}. The program supplies the authority.
+Declassifying the string changes its confidentiality from $P$ to
+$P\lor W$. The helper then calls \literalcode{blockdeclto} so that
+the occurrence of the request may also be disclosed. The worker
+receives the coordinates at $F$ and uses them in the path of a GET
+request. The write to $E$ now passes the flow check.
+
+\paragraph{Giving the worker authority to endorse.}
+Before starting the worker, the program makes the following binding.
+\begin{verbatim}
+val (fetchShare, displayShare) =
+    partition (attenuate (authority, levelOf ()))
+\end{verbatim}
+At this point \literalcode{levelOf ()} is the initial PC,
+$\dc{\mathsf{true}}{P}$. Attenuation retains the authority to endorse
+with $P$'s integrity and gives up the authority to release
+$P$-confidential data. We partition this restricted authority.
+
+The worker's function \literalcode{runForecast} closes over
+\literalcode{displayShare}. When starting the worker, the caller sends
+it the other share in a message tagged with a fresh identifier.
+\begin{verbatim}
+val worker = spawn (fn () => runForecast caller)
+val _ = send (worker,(weatherTag,fetchShare))
+\end{verbatim}
+The worker receives the message and combines the shares.
+\begin{verbatim}
+val grant = receive [hn (id, share) when id = weatherTag => share]
+val permit = coalesce (displayShare, grant)
+\end{verbatim}
+It does this once, before receiving any coordinates or replies.
+The resulting \literalcode{permit} is available for all subsequent
+forecasts. The separate call to \literalcode{nextCity} is what
+obtains the user's approval for each disclosure.
+
+\paragraph{Displaying the reply.}
+The worker calls \literalcode{Https.exchangeWithin} with a timeout
+of 6000 milliseconds. Its function \literalcode{weatherText} checks
+the status and body size, parses the reply and checks the temperature,
+weather code and wind speed. It constructs a short report or returns
+the string \literalcode{"Weather unavailable"}. In either case the
+choice of text depends on the reply at $E$.
+\begin{verbatim}
+val accepted =
+    IfcUtil.pendorse (weatherText reply,permit,forecastLevel)
+val _ = send (caller,(weatherTag,accepted))
+\end{verbatim}
+The helper endorses the string and calls \literalcode{blockendorseto}
+for the blocking label. This time confidentiality stays at $P\lor W$
+and integrity changes to $P$. The caller can now display the report
+alongside the selected city at $D$.
+
+Observe where using \literalcode{displayShare} alone in place of
+\literalcode{permit} would fail. The worker could still send the
+approved request. It would lack the authority to endorse the report
+on receipt of the reply.
+
+\paragraph{Saving the calendar.}
+Coplanner makes another partition when it sets up the calendar.
+\begin{verbatim}
+val (writer, submit) = partition authority
+\end{verbatim}
+For each save it starts a process holding \literalcode{writer} and sends
+it \literalcode{submit} with the rows to save. The handler binds
+\literalcode{share} to the received share and calls
+\begin{verbatim}
+val saveAuth = coalesce (writer, share)
+val _ = WebBrowser.save (saveAuth, "entries", rows)
+\end{verbatim}
+Here we partitioned the owner's authority without first attenuating
+it. Consequently the saving process recovers the owner's full authority.
+It could also create an HTTPS endpoint. The weather worker's
+\literalcode{permit} would fail that check.

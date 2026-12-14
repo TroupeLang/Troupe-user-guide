@@ -21,7 +21,8 @@ function evaluation.
 \subsubsection{\code{authority}}
 
 \begin{description}
-    \item [Description] The authority argument implicitly provided to the top-level function of the main program.
+    \item [Description] The program owner's authority, supplied to the main program.
+On the command line the owner is root. In the browser it is the page's origin.
 The accessibility of this argument follows the standard lexical scoping rules. In particular, closures received over the network carry over the (potentially attenuated) authority captured at their originating nodes, subject to the network boundary checks.
     \item [Arguments] None; this is a lexically scoped value, not a function. Imported modules receive no implicit \literalcode{authority} binding and must take any authority they need as an argument.
 \end{description}
@@ -71,6 +72,17 @@ for its principal.
 \item[Failure behavior] An argument other than unit is an error.
 \end{description}
 
+\subsubsection{\code{actsFor}}
+\begin{description}
+\item[Description] Test whether a held authority acts for a given target.
+\item[Arguments] A pair \literalcode{(auth, target)}. The target may be a label or an
+authority, including a share (Section~\ref{sec:authority-shares}).
+\item[Returns] A Boolean with the PC as its type label. Its value label
+joins the PC with the labels on the pair and both components.
+\item[Failure behavior] Insufficient authority gives \literalcode{false}.
+An invalid argument shape or type is an error.
+\end{description}
+
 \subsubsection{\code{attenuate}}
 \begin{description}
     \item [Description] Returns the attenuated authority. 
@@ -82,15 +94,27 @@ for its principal.
 The result carries PC together with the labels on the tuple, authority,
 and requested bound. Attenuation does not relabel an existing value.
 
+\begin{samepage}
+\subsubsection{\code{partition}}
+\begin{description}
+\item[Description] Divide an authority into two local shares
+(Section~\ref{sec:authority-shares}).
+\item[Arguments] An authority, possibly a share.
+\item[Returns] A fresh pair of shares. The pair and each share carry
+the join of the PC and the argument's value and type labels.
+\item[Failure behavior] An argument other than an authority is an error.
+\end{description}
+\end{samepage}
+
 \subsubsection{\code{coalesce}}
 \begin{description}
 \item[Description] Combine the authority held in two capabilities.
 \item[Arguments] A pair \literalcode{(auth1, auth2)} of authority values.
 \item[Returns] An authority that combines the two capabilities according
-to the selected model. For DC, both authority components are conjoined.
-The result carries the join of PC, the argument tuple's label, and the
-labels on both authority operands. This differs from a data-label join,
-which disjoins the integrity components.
+to the selected model. For DC, the operation conjoins the respective
+authority components. Matching shares recover their parent, which may
+in turn complete another pair. The result carries the join of the PC
+and the value and type labels of the tuple and both operands.
 \item[Failure behavior] A non-authority operand or a tuple of the wrong
 size is an error. Labels describing principals cannot replace capabilities.
 \end{description}

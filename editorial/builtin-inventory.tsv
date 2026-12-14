@@ -1,5 +1,6 @@
 name	intended_use	implementation	manual_location/recommendation
 $$authorityarg	compiler-generated binding	compiler/src/CaseElimination.hs:34; compiler/src/IR2Raw.hs:447 (special-cased local argument; no UserRuntime member required)	chapters/builtins-internal.tex#sec:internal-authorityarg
+actsFor	application builtin	rt/src/builtins/levelops.mts:29; BuiltinLevOps assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-label-operations
 adv	application builtin	rt/src/builtins/adv.mts:53; BuiltinAdv assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-adversary
 ladv	pedagogical/security test hook	rt/src/builtins/adv.mts:97; BuiltinAdv assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-ladv; outer-label sink check; missing explicit level assertion
 attenuate	application builtin	rt/src/builtins/attenuate.mts:11; BuiltinAttenuate assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-label-operations
@@ -27,7 +28,8 @@ base64Encode	application builtin	rt/src/builtins/codec.mts:156; BuiltinCodec ass
 cert	pedagogical/security test hook	rt/src/builtins/adv.mts:75; BuiltinAdv assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-cert
 charCodeAtWithDefault	application builtin	rt/src/builtins/string.mts:9; BuiltinString assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-strings
 charFromCode	application builtin	rt/src/builtins/string.mts:37; BuiltinString assembled by rt/src/UserRuntime.mts	chapters/builtins-values.tex#sec:builtins-strings
-coalesce	application builtin	rt/src/builtins/coalesce.mts:9; BuiltinCoalesce assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-label-operations
+coalesce	application builtin	rt/src/builtins/coalesce.mts:16; BuiltinCoalesce assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-label-operations
+partition	application builtin	rt/src/builtins/coalesce.mts:9; BuiltinCoalesce assembled by rt/src/UserRuntime.mts	chapters/builtins-stateful.tex#sec:reference-label-operations
 consume	runtime receive support	rt/src/builtins/receive.mts:79; BuiltinReceive assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-consume
 consumeWithAuthority	mailbox semantic test/support interface	rt/src/builtins/receive.mts:159; BuiltinReceive assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-consume-authority
 _debug	diagnostic output	rt/src/builtins/debugutils.mts:23; BuiltinDebugUtils assembled by rt/src/UserRuntime.mts	chapters/builtins-internal.tex#sec:internal-debug

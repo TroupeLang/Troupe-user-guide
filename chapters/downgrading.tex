@@ -11,7 +11,13 @@ known as the \emph{declassification authority}.
 
 Authorities in Troupe are capabilities, which means that they cannot be 
 created out of thin air. At the start of a main-mode Troupe program, the top-level authority is 
- bound to variable \textcode{authority}. This authority can be used freely by the program.
+bound to the variable \textcode{authority}. The host determines the
+\emph{program owner} whose authority we receive. On the command line
+we receive root authority and the program counter (PC) starts at bottom.
+In the browser the owner is the origin of the page. For an origin $P$
+we receive authority for $\dc{P}{P}$ and the initial PC is
+$\dc{\mathsf{true}}{P}$. Thus the program starts with public
+confidentiality and the integrity of its owner.
 Note, however, that the authority is not implicitly available to code that is imported 
 from the libraries or to code that is received over the network (cf. Section~\ref{sec:network}).
 Code can pass a capability to another function or capture it in a closure.
@@ -29,6 +35,10 @@ $I_A\Rightarrow I_R$. These implications compare authority in both
 components. A request beyond the held authority returns null authority.
 Possession of the label \literalcode{R} alone grants no authority.
 
+To test the relation directly, use \literalcode{actsFor (auth, R)}.
+For example, the HTTPS controller in Section~\ref{sec:library-https}
+uses this test to decide whether to grant a request for an endpoint.
+
 The operation \literalcode{coalesce (a, b)} combines held authorities. For DC it conjoins both
 components, allowing the result to act for each input authority. This differs
 from joining data dependencies, which disjoins integrity.
@@ -40,6 +50,63 @@ authority. The call to \literalcode{coalesce} then constructs
 \literalcode{combined} from those capabilities; neither principal's name
 is sufficient by itself. The resulting authority has
 \literalcode{alice & bob} in both of its DC components.
+
+\subsection{Partitioning authority}
+\label{sec:authority-shares}
+Suppose we want a process to be able to endorse a value only after it
+receives a message from another process. We can give it one \emph{share}
+of the authority needed for endorsement and send the other share in the
+message. The call \literalcode{partition auth} returns a pair of shares.
+Each share by itself has null authority. Applying \literalcode{coalesce}
+to the pair recovers the authority we partitioned.
+
+We can partition a share in turn. Consider the following program.
+\begin{verbatim}
+let val (a,b) = partition authority
+    val (c,d) = partition a
+    val (x,y) = partition authority
+    val partial = coalesce (b,c)
+in (actsFor (authority,c),
+    actsFor (coalesce (a,a),authority),
+    actsFor (coalesce (a,y),authority),
+    actsFor (coalesce (c,d),a),
+    actsFor (partial,authority),
+    actsFor (coalesce (partial,d),authority))
+end
+\end{verbatim}
+The result, omitting labels, is
+\literalcode{(true, false, false, true, false, true)}.
+Here the second argument of \literalcode{actsFor} is itself an
+authority. The first test succeeds because the original authority
+acts for \literalcode{a}, which in turn acts for \literalcode{c}.
+
+Why do the next two tests fail? Each call to \literalcode{partition}
+creates a new pair. We need the other member of the same pair.
+A second copy of \literalcode{a} will not do, nor will \literalcode{y},
+even though we partitioned the same authority twice.
+
+Combining \literalcode{c} and \literalcode{d} gives us back
+\literalcode{a}. We may also combine \literalcode{b} with
+\literalcode{c} first. The result, \literalcode{partial}, still lacks
+\literalcode{d}. Adding it recovers \literalcode{a} and hence, together
+with \literalcode{b}, the original authority in a single call.
+
+The runtime records the parent of each pair locally. When the required
+authority contains a share, the caller must hold that share or be able
+to act for its parent. The same test applies to the parent if it too
+contains shares. A label alone cannot name a share.
+
+We may send shares between processes on the same node. The serializer
+rejects an authority with outstanding shares, even inside a tuple or a
+closure. For example, sending the pair \literalcode{(a,b)} to another
+node fails. If we first compute \literalcode{coalesce (a,b)}, the
+result is again subject to the usual rules for sending authority
+(Section~\ref{sec:network}).
+
+Partitioning leaves the original authority available, and combining
+shares leaves both shares available. A process that retains the result
+can use it more than once. We shall see an example of this in
+Section~\ref{sec:coplanner-weather}.
 
 \subsection{Value declassification and endorsement}
 Troupe provides an explicit declassification command \code{declassify} that takes three arguments: 

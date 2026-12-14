@@ -93,8 +93,9 @@ An interface tells the compiler which names a native module exports.
 Executing a call also requires the host to provide an implementation of
 that module. If the host has not registered one, linking fails with the
 message \literalcode{native module 'Name' is not available on this runtime}.
-For example, the Node host supplies \literalcode{SimpleFiles} and
-\literalcode{Tty}, while the browser host does not.
+For example, only the Node host supplies \literalcode{SimpleFiles} and
+\literalcode{Tty}. Both the Node and browser hosts supply
+\literalcode{HttpsEndpoint} (Section~\ref{sec:library-https}).
 
 The same requirement applies to code received from another node. A
 serialized closure can refer to a native service, but it does not contain

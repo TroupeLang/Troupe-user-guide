@@ -60,11 +60,18 @@ output-color modes. The harness applies the test's accompanying options,
 input, and model-selection files, then compares its output with the
 existing golden reference. A missing reference is an error.
 
-The runner \literalcode{scripts/multinode-runner.sh} executes distributed
-examples. Their
-\literalcode{config.json} files specify the nodes and their settings.
+The distributed example runs under the Node test runner in
+\literalcode{tests/rt/multinode-tests/scenarios.test.mjs}.
+The file \literalcode{config.json} specifies the nodes and their settings.
 The harness uses this configuration to create the identities, aliases,
 and trustmaps needed for the example.
+
+The HTTPS examples use the loopback server in
+\literalcode{tests/rt/https-endpoint/test-https-endpoint.mjs}.
+The driver compares the program output, exit status and requests
+received by the server with each scenario's \literalcode{.expected}
+file. In particular, it checks that a refused request never reached
+the server.
 
 The generated \literalcode{listing-checks.json} records the commands,
 selected sources, implementation revision, workspace state, and results.
@@ -91,6 +98,20 @@ The following files are useful companions to the explanations in this PDF:
  \literalcode{Troupe/rt/src/levels/DCLabels/dclabel.mts}. The module
  \literalcode{rt/src/downgrading.mts} accounts for operand dependencies
  and constructs the result labels.
+ \item The runtime sets the program owner and initial PC in
+ \literalcode{rt/src/runtimeMonitored.mts}. The browser derives the
+ owner from the origin in \literalcode{rt/src/hosts/browser/owner.mts}.
+ The file \literalcode{rt/src/Authority.mts} defines how shares are
+ created, compared and combined.
+ \item The controller in \literalcode{lib/Https.trp} uses the native
+ operations in \literalcode{rt/src/ffi/httpsendpoint.mts} to create
+ endpoints and send requests. The examples in
+ Sections~\ref{sec:https-owner} and~\ref{sec:coplanner-weather}
+ are excerpts from the browser demonstrator \literalcode{Coplanner.trp}.
+ \ifguideinternal
+ Its source is in the \literalcode{troupe-coordination} repository
+ under \literalcode{agent/examples/coplanner/browser/}.
+ \fi
  \item The current region and receive protocol is implemented in
  \literalcode{Troupe/rt/src/Thread.mts}, the receive builtin
  (\literalcode{rt/src/builtins/receive.mts}), and
