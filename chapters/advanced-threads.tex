@@ -58,7 +58,8 @@ runtime waits for it too. A networked node can remain available for incoming
 work after its threads terminate.
 
 To terminate the entire runtime, a program calls
-\literalcode{exit (auth, code)}. This requires root authority; the numeric
+\literalcode{exit (auth, code)}. The authority \literalcode{auth} must act for
+the program owner (Section~\ref{sec:program-owner}). The numeric
 argument \literalcode{code} specifies the exit status. All threads in that
 runtime are stopped. The call is permitted only during normal execution,
 not inside a guard or sandbox.

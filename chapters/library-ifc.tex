@@ -230,8 +230,9 @@ and waits for that nonce. On receiving it, the watcher writes
 \literalcode{message} to standard output, surrounded by newlines, unless the
 message is empty; it then calls \literalcode{exit (auth, exitcode)}.
 
-The \literalcode{exit} operation requires root authority and terminates the host
-runtime, including the watcher. Failure of the optional write or exit
+The call to \literalcode{exit} requires authority to act for the program
+owner (Section~\ref{sec:program-owner}). It terminates the runtime,
+including the watcher. Failure of the optional write or exit
 checks prevents the intended shutdown. The helper therefore schedules a
 shutdown request without guaranteeing a deadline or interruption. Neither
 this library nor the callback library bounds the time taken by a runtime

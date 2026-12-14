@@ -71,8 +71,9 @@ interface with an explicit EOF event.
 
 \paragraph{Input classification and channel policy.}
 A program can read one line at a specified label using
-\literalcode{freadlnAtLevel (stdin, auth, label)}. It requires root authority and leaves the channel
-label unchanged. In the following example, the first read requests bottom
+\literalcode{freadlnAtLevel (stdin, auth, label)}. The authority must act for
+the program owner (Section~\ref{sec:program-owner}). The channel label
+remains unchanged. In the following example, the first read requests bottom
 and the second uses the ordinary channel label:
 \guideexample[firstline=6,lastline=10,firstnumber=6]{tests/rt/pos/stdio/freadln-at-level.trp}{An explicitly classified input precedes an ordinary line read.}
 The first call to \literalcode{printWithLabels} displays the line read at
@@ -80,7 +81,8 @@ bottom. The second displays the line read with the channel's label. The
 first read has not changed the classification of the second.
 
 To change the channel label itself, use
-\literalcode{setStdioLevel (auth, label)}. This also requires root authority.
+\literalcode{setStdioLevel (auth, label)}. Here too, \literalcode{auth} must act
+for the program owner.
 The change affects all threads and remains in force until the next
 successful change. A read that is already waiting for input retains the
 label selected when it was requested.
@@ -124,7 +126,9 @@ working directory. The \literalcode{out} directory must already exist;
 \literalcode{save} does not create it. Saving under an existing name
 replaces that entry.
 
-Saving requires root authority. The runtime joins the caller's PC into
+To save a value we must supply authority that acts for the program
+owner. On the command line this is root authority. In the browser the
+authority of the page's origin suffices. The runtime joins the caller's PC into
 the saved value's outer label and preserves the labels on its contents,
 including their type labels. Restoring needs no authority argument.
 If the entry cannot be read or decoded, or a code dependency cannot be
@@ -139,6 +143,8 @@ location therefore depends on the host.
 \paragraph{Serializable values and dependencies.}
 Ordinary data aggregates, labels, authorities, process identifiers, big
 integers, and serializable Troupe functions have serialization forms.
+An authority with outstanding shares cannot be saved, even as part of
+a larger value (Section~\ref{sec:authority-shares}).
 A saved process identifier remains an identifier; restoring it does not
 restart its thread. Saving a function preserves its reachable Troupe values
 and serialized code dependencies, not a running call stack or mailbox.
@@ -181,9 +187,12 @@ library, module, or native implementation is missing.
 
 \paragraph{Trust in the persistence store.}
 The persistence format preserves labels; it does not encrypt the file or
-authenticate its author. Local restore deserializes using \literalcode{ROOT} trust.
-Consequently the store's contents, including saved authority values and code,
-are trusted input. Application data from untrusted files instead requires
+authenticate its author. When the program owner is other than root,
+\literalcode{restore} first checks each stored authority. The owner
+must be able to act for it. For example, a browser program cannot
+recover root authority by restoring a value that contains it.
+Local decoding then uses \literalcode{ROOT} trust. We must therefore
+trust the store's contents, including saved code. Application data from untrusted files instead requires
 an input interface such as \literalcode{SimpleFileIO}, followed by explicit parsing
 and validation.
 

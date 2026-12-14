@@ -60,7 +60,8 @@ The function \literalcode{Https.start (owner, policy)} spawns a process
 executing \literalcode{Https.controller (owner, policy)} and returns its
 process identifier. We can also run the controller in the current
 process by calling \literalcode{Https.controller (owner, policy)} directly.
-To create endpoints, \literalcode{owner} must act for the program owner.
+To create endpoints, \literalcode{owner} must act for the program owner
+(Section~\ref{sec:program-owner}).
 In our command-line example this requires root authority. The controller
 retains it even when the policy allows a caller with null authority to
 obtain an endpoint.

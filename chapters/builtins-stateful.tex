@@ -22,7 +22,8 @@ function evaluation.
 
 \begin{description}
     \item [Description] The program owner's authority, supplied to the main program.
-On the command line the owner is root. In the browser it is the page's origin.
+On the command line the owner is root. In the browser it is the page's
+origin (Section~\ref{sec:program-owner}).
 The accessibility of this argument follows the standard lexical scoping rules. In particular, closures received over the network carry over the (potentially attenuated) authority captured at their originating nodes, subject to the network boundary checks.
     \item [Arguments] None; this is a lexically scoped value, not a function. Imported modules receive no implicit \literalcode{authority} binding and must take any authority they need as an argument.
 \end{description}
@@ -365,18 +366,17 @@ The result incorporates the process identifier's label and the current program-c
 
 \subsubsection{\code{register}}
 \begin{description}
-    \item [Description] Registers the process under a name.
-    \item [Arguments] A tuple of the form $(\mathit{str}, \mathit{pid}, \mathit{authority})$, where $\mathit{str}$ is the name under
-which the process is to be registered, $\mathit{pid}$ is the process identifier, and 
-$\mathit{authority}$ is the root authority value.
-    \item [Returns] Unit.
-    \item [Blocking behavior] Synchronous. 
-    \item [Failure behavior] Crashes if the provided authority is not root authority, or if the blocking level is not $\bot$.
-    \item [Example usage]\textcode{register ("auctionServer", self(), authority)}
+\item[Description] Bind a process identifier to a name on the local node.
+\item[Arguments] A triple \literalcode{(name, pid, auth)} consisting of a
+string, a process identifier and authority to act for the program owner.
+\item[Returns] Unit.
+\item[Blocking behavior] Synchronous.
+\item[Failure behavior] The call requires normal execution state.
+Invalid arguments or insufficient authority cause an error. The join of
+the PC, BL and the labels on the tuple and all three components must
+flow to the initial PC (Section~\ref{sec:program-owner}).
+\item[Example usage] \literalcode{register ("auctionServer", self (), authority)}
 \end{description}
-
-Note that this is a privileged operation with system-wide consequences.
-Registration changes the local node's registry and requires normal execution state.
 
 \begin{samepage}
 \subsubsection{\code{whereis}}
@@ -386,7 +386,8 @@ Registration changes the local node's registry and requires normal execution sta
     \item [Arguments] A tuple of the form $(\mathit{nodeid}, \mathit{name})$ where $\mathit{nodeid}$ is the string representing the p2p-identifier of the node, and $\mathit{name}$ is the name of the process registered at that node.
     \item [Returns] The process identifier registered under that name. 
     \item [Blocking behavior] Synchronous. 
-    \item [Failure behavior] Crashes if the join of the program counter level and the labels on $\mathit{nodeid}$ and $\mathit{name}$ does not flow to the trust level of the node. A remote reply is also subject to the incoming boundary checks.
+    \item [Failure behavior] The join of the PC and the labels on $\mathit{nodeid}$ and $\mathit{name}$
+must flow to the join of the node's trust level and the initial PC. A remote reply is also subject to the incoming boundary checks.
     \item [Example usage] See the distributed examples in Section~\ref{sec:network}.
 \end{description}
 \end{samepage}
@@ -602,13 +603,13 @@ closes.
 \item[Description] Read a line at a chosen label. The standard-I/O
 channel policy is unchanged.
 \item[Arguments] A triple \literalcode{(stdin, auth, label)}. The authority
-must be root, and the startup standard-I/O label must act for
+must act for the program owner. The startup standard-I/O label must act for
 \literalcode{label} under the authority relation.
 \item[Returns] A string classified with the requested label and the
 current control dependency. BL incorporates the requested label.
 \item[Blocking behavior] As for \literalcode{freadln}; the requested label
 is retained while the read waits.
-\item[Failure behavior] Invalid arguments, a non-root authority, a label
+\item[Failure behavior] Invalid arguments, insufficient authority, a label
 outside the startup authority bound, or a rejected channel effect causes
 an error. The consumption check uses the current channel policy and the
 labels on the tuple, descriptor, authority, and target operands. The same
@@ -680,14 +681,14 @@ value.
 \begin{description}
 \item[Description] Change the standard-I/O channel policy for all threads
 in this runtime.
-\item[Arguments] A pair \literalcode{(auth, label)} of root authority and
-the requested channel label.
+\item[Arguments] A pair \literalcode{(auth, label)} giving authority to act
+for the program owner and the requested channel label.
 \item[Returns] Unit. Future reads use the new classification, and later
 channel effects are checked against the new policy. Earlier pending reads
 keep the classification recorded when they were requested.
 \item[Failure behavior] The startup channel label must act for the target;
 this startup bound remains fixed after changes. Invalid arguments,
-non-root authority, or a failed channel-effect check causes an error.
+insufficient authority, or a failed channel-effect check causes an error.
 The change is checked against the policy in force before the update,
 including the labels of the tuple, authority, and target operands.
 \end{description}
@@ -802,7 +803,9 @@ thread by itself.
 \subsubsection{\code{exit}}
 \begin{description}
     \item [Description] Exits the Troupe runtime.
-    \item [Arguments] A tuple \code{(authority, exitCode)}. The authority must be root authority, and the exit code must be a number. The operation requires normal execution state.
+    \item [Arguments] A pair \literalcode{(auth, exitCode)}. The authority
+must act for the program owner and the exit code must be a number.
+The operation requires normal execution state.
     \item [Returns] Nothing
     \item [Example usage] \textcode{exit(authority, 0)}
 \end{description}
@@ -818,8 +821,8 @@ linking, and trust in the store.
 \begin{description}
 \item[Description] Serialize a value into the host's persistence store,
 replacing any entry with the same name.
-\item[Arguments] A triple \literalcode{(auth, name, value)} with root
-authority and a string name. On Node, the name \literalcode{"records"}
+\item[Arguments] A triple \literalcode{(auth, name, value)}. The authority
+must act for the program owner. Use a string for the name. On Node, the name \literalcode{"records"}
 selects \literalcode{./out/saved.records.persist.json}, relative to the
 working directory. The \literalcode{out} directory must already exist.
 \item[Returns] Unit after the ordinary Node write. A browser save queues
@@ -827,7 +830,7 @@ its write; returning does not establish that the asynchronous write has
 completed. A following restore waits for that queue.
 \item[Labels] The tuple label contributes to PC, which contributes to the
 serialized value. Nested classifications and captured values are preserved.
-\item[Failure behavior] Invalid tuple shape, non-root authority,
+\item[Failure behavior] Invalid tuple shape, insufficient authority,
 nonserializable values, or quarantined labels are rejected. Quarantine
 checking includes nested and captured contents, label values, authorities,
 and the serialization context. Host storage failures do not produce a
@@ -843,8 +846,9 @@ a string name rather than rely on host conversion of other values.
 \item[Description] Read and reconstruct a named saved value.
 \item[Arguments] A string name; no authority argument is required.
 \item[Returns] The saved value with its stored classifications, retaining
-the calling control dependency. Local decoding uses ROOT trust, so the
-store's contents, including saved code and authority, are trusted input.
+the calling control dependency. The program owner must be able to
+act for each stored authority. Local decoding uses ROOT trust
+(Section~\ref{sec:advanced-persistence}).
 \item[Blocking behavior] Suspend the calling thread until reading,
 decoding, and dependency linking finish.
 \item[Failure behavior] A non-string name is an error. Missing or unreadable

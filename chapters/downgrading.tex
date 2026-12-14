@@ -5,25 +5,68 @@ a mechanism for \emph{declassification}.
 Endorsement similarly permits a stronger integrity claim. Each operation
 requires authority, and the nonmalleability checks impose additional conditions.
 
-\subsection{Authority}
+\subsection{The program owner}
+\label{sec:program-owner}
 In Troupe, declassifying information requires a capability to declassify,
-known as the \emph{declassification authority}.
+known as the \emph{declassification authority}. Where does a program
+obtain its first authority?
 
-Authorities in Troupe are capabilities, which means that they cannot be 
-created out of thin air. At the start of a main-mode Troupe program, the top-level authority is 
-bound to the variable \textcode{authority}. The host determines the
-\emph{program owner} whose authority we receive. On the command line
-we receive root authority and the program counter (PC) starts at bottom.
-In the browser the owner is the origin of the page. For an origin $P$
-we receive authority for $\dc{P}{P}$ and the initial PC is
-$\dc{\mathsf{true}}{P}$. Thus the program starts with public
-confidentiality and the integrity of its owner.
-Note, however, that the authority is not implicitly available to code that is imported 
-from the libraries or to code that is received over the network (cf. Section~\ref{sec:network}).
-Code can pass a capability to another function or capture it in a closure.
-Imported or mobile code can therefore use authority explicitly supplied
-in this way; it does not acquire the receiving host's top-level authority.
+When the host starts a Troupe program, it determines on whose behalf
+the program runs. We call this principal the \emph{program owner}.
+The main program receives the owner's authority as the value of the
+variable \literalcode{authority}. The owner also determines the initial
+integrity of the main thread. Its initial confidentiality is public.
 
+Consider the following program.
+\begin{verbatim}
+import qualified IfcUtil
+
+(levelOf (), actsFor (authority, IfcUtil.root))
+\end{verbatim}
+The label of the freshly created unit value gives us the initial PC.
+The second component tells us whether the capability \literalcode{authority}
+can act for root. Here \literalcode{IfcUtil.root} is the label describing
+the authority we ask for.
+
+\begin{center}
+\begin{tabularx}{\linewidth}{Y l l l}
+\toprule
+Host & Owner's authority & Initial PC and BL & Test result \\
+\midrule
+Command line & $\dc{\mathsf{false}}{\mathsf{false}}$
+ & $\dc{\mathsf{true}}{\mathsf{false}}$ & \literalcode{true} \\
+Browser at origin $P$ & $\dc{P}{P}$
+ & $\dc{\mathsf{true}}{P}$ & \literalcode{false} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+On the command line the owner is root and both control labels start
+at bottom. In the browser the owner is the page's origin. For example,
+two programs served from \literalcode{https://planner.example} at
+different paths have the same owner. Serving one on port 8443 changes
+its owner.
+
+\paragraph{Which authority does an operation require?}
+Creating an HTTPS endpoint requires authority to act for the program
+owner. Changing the trust assigned to another node with
+\literalcode{raiseTrust} requires root authority. On the command line
+\literalcode{authority} passes both tests. In the browser it passes
+only the first. The monitor still checks each request we send through
+the endpoint (Section~\ref{sec:library-https}).
+
+\paragraph{Passing authority.}
+A library or code received over the network has no implicit access to
+the main program's \literalcode{authority}. We can pass a capability as
+an argument, capture it in a closure or send it to another process
+(Section~\ref{sec:network}).
+
+For example, a process that receives the owner's authority can supply
+it to \literalcode{save}. Receiving the message can affect the thread's
+control labels in the usual way. Passing the capability neither changes
+the program owner nor sets the receiver's PC to the owner's label.
+
+\subsection{Attenuating and combining authority}
 Authority can be attenuated using the \code{attenuate} primitive.
 The call \literalcode{attenuate (auth, R)} derives a restricted authority from
 one already held. Here \literalcode{auth} is the capability being restricted,
@@ -39,6 +82,26 @@ To test the relation directly, use \literalcode{actsFor (auth, R)}.
 For example, the HTTPS controller in Section~\ref{sec:library-https}
 uses this test to decide whether to grant a request for an endpoint.
 
+Suppose we want to give a process the integrity component of the
+owner's authority. We can use the initial PC from the preceding example
+as the argument to \literalcode{attenuate}.
+\begin{verbatim}
+let val initial = levelOf ()
+    val limited = attenuate (authority, initial)
+in (actsFor (limited, initial), actsFor (limited, authority))
+end
+\end{verbatim}
+On both hosts the result is \literalcode{(true, false)}, omitting
+labels. The second test uses an authority as its second argument.
+It asks whether \literalcode{limited} can act for the original
+authority. In the browser the two authority descriptions are
+$\dc{\mathsf{true}}{P}$ and $\dc{P}{P}$, respectively. Their
+integrity components agree, but $\mathsf{true}$ does not imply $P$.
+Consequently, a process holding only \literalcode{limited} cannot
+create an HTTPS endpoint. In Section~\ref{sec:coplanner-weather}
+we use this very authority to endorse a weather report.
+
+\paragraph{Combining authorities.}
 The operation \literalcode{coalesce (a, b)} combines held authorities. For DC it conjoins both
 components, allowing the result to act for each input authority. This differs
 from joining data dependencies, which disjoins integrity.
@@ -60,6 +123,7 @@ message. The call \literalcode{partition auth} returns a pair of shares.
 Each share by itself has null authority. Applying \literalcode{coalesce}
 to the pair recovers the authority we partitioned.
 
+\begin{samepage}
 We can partition a share in turn. Consider the following program.
 \begin{verbatim}
 let val (a,b) = partition authority
@@ -74,6 +138,7 @@ in (actsFor (authority,c),
     actsFor (coalesce (partial,d),authority))
 end
 \end{verbatim}
+\end{samepage}
 The result, omitting labels, is
 \literalcode{(true, false, false, true, false, true)}.
 Here the second argument of \literalcode{actsFor} is itself an

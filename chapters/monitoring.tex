@@ -16,8 +16,10 @@ values. Changing an outer classification leaves these nested labels intact.
 \subsection{Value and type labels}
 Troupe uses the syntax \textcode{$\mathit{v}$@$\mathit{\ell_{\mathit{val}}}$\%$\mathit{\ell_{\mathit{type}}}$} to
 denote that the value $\mathit{v}$ has security level
-$\mathit{\ell_{\mathit{val}}}$, and the information about the type of this value is labeled at $\mathit{\ell_{\mathit{type}}}$. With the default initial control
-labels, a fresh numeric constant has bottom value and type labels. The
+$\mathit{\ell_{\mathit{val}}}$, and the information about the type of this value is labeled at $\mathit{\ell_{\mathit{type}}}$. In the command-line examples below, the initial
+control labels are at bottom, so a fresh numeric constant has bottom
+value and type labels. Section~\ref{sec:program-owner} explains how
+the host determines the initial labels. The
 label printer can use legacy braces or explicit DC syntax; these are
 spellings of labels, not different execution modes.
 Section~\ref{sec:corners} distinguishes the four DC corner labels.

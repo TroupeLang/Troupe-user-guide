@@ -24,13 +24,16 @@ describes the two nodes, their source files, and their trust. Each node's privat
 locally; it should not be copied from another installation or obtained
 from a public identifier-generation service.
 
-The \code{register} primitive is used to bind a process to a name. Because this is a
-node-wide operation, it requires root authority.  If we know 
-the node identity and the name at which a process is bound, we can find the process at that node, using the 
-\code{whereis} primitive.
-Registration also requires a blocking label that flows to flow bottom.
-The calls have the forms \literalcode{register (name, pid, authority)} and
-\literalcode{whereis (nodeName, name)}. Once a process identifier is obtained,
+The call \literalcode{register (name, pid, auth)} binds a process
+identifier to a name on the local node. The authority \literalcode{auth}
+must act for the program owner (Section~\ref{sec:program-owner}).
+The join of the PC, the blocking label and the labels on the argument
+tuple and its components must flow to the initial PC. In this
+command-line example the initial PC is bottom.
+
+Given the node identity and the registered name, we can look up the
+process using \literalcode{whereis (nodeName, name)}.
+Once a process identifier is obtained,
 \literalcode{send} uses the same source interface as a local send.
 
 The server registers its name and waits for an echo request:
